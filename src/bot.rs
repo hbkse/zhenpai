@@ -87,10 +87,10 @@ async fn event_handler(
 
     // Background loops (reminders, draft scheduling, ...) start once, on the
     // first Ready. Reconnects fire Ready again; don't start duplicates.
-    if let serenity::FullEvent::Ready { .. } = event {
-        if !BACKGROUND_STARTED.swap(true, Ordering::SeqCst) {
-            cogs::start_background_tasks(ctx, data).await;
-        }
+    if let serenity::FullEvent::Ready { .. } = event
+        && !BACKGROUND_STARTED.swap(true, Ordering::SeqCst)
+    {
+        cogs::start_background_tasks(ctx, data).await;
     }
 
     cogs::on_event(ctx, event, data).await;
