@@ -2,7 +2,7 @@
 //! owner-only `!logs` command reads (the Python bot tailed info.log instead).
 
 use std::collections::VecDeque;
-use std::io;
+use std::io::{self, IsTerminal};
 use std::sync::{LazyLock, Mutex};
 
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
@@ -17,7 +17,8 @@ pub fn init_tracing() {
         .unwrap_or_else(|_| EnvFilter::new("info,serenity=warn,poise=warn,sqlx=warn,tracing=warn"));
     tracing_subscriber::registry()
         .with(filter)
-        .with(fmt::layer())
+        // Colour only on a terminal; Railway shows raw escape codes otherwise.
+        .with(fmt::layer().with_ansi(io::stdout().is_terminal()))
         .with(fmt::layer().with_ansi(false).with_writer(|| RingWriter))
         .init();
 }
