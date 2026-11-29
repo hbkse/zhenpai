@@ -25,7 +25,7 @@ const LIBRARY_VERSIONS: &str = "poise 0.7.1, serenity 0.12.5";
 
 const DISCORD_MESSAGE_LIMIT: usize = 2000;
 
-#[poise::command(prefix_command, owners_only, hide_in_help)]
+#[poise::command(discard_spare_arguments, prefix_command, owners_only, hide_in_help)]
 async fn debug(ctx: Context<'_>) -> Result<(), Error> {
     let data = ctx.data();
     let now = chrono::Local::now();
@@ -42,7 +42,7 @@ async fn debug(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-#[poise::command(prefix_command, owners_only, hide_in_help)]
+#[poise::command(discard_spare_arguments, prefix_command, owners_only, hide_in_help)]
 async fn servers(ctx: Context<'_>) -> Result<(), Error> {
     let cache = ctx.cache();
     let lines: Vec<String> = cache
@@ -57,7 +57,7 @@ async fn servers(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-#[poise::command(prefix_command, owners_only, hide_in_help)]
+#[poise::command(discard_spare_arguments, prefix_command, owners_only, hide_in_help)]
 async fn change_status(ctx: Context<'_>, message: String) -> Result<(), Error> {
     ctx.serenity_context()
         .set_activity(Some(serenity::ActivityData::playing(message)));
@@ -66,7 +66,7 @@ async fn change_status(ctx: Context<'_>, message: String) -> Result<(), Error> {
 }
 
 /// Recent log lines (the Python bot tailed info.log; this reads the in-memory buffer).
-#[poise::command(prefix_command, owners_only, hide_in_help)]
+#[poise::command(discard_spare_arguments, prefix_command, owners_only, hide_in_help)]
 async fn logs(ctx: Context<'_>, lines: Option<u32>) -> Result<(), Error> {
     let lines = crate::logbuf::tail(lines.filter(|&n| n > 0).unwrap_or(20) as usize);
     // yaml formatting for some random colorations :shrug:
@@ -115,6 +115,7 @@ fn yaml_block(lines: &[String], limit: usize) -> String {
 /// commands are synced, and this bot has none, so it clears the guild's
 /// commands. With `copy`, all commands are registered to the guild.
 #[poise::command(
+    discard_spare_arguments,
     prefix_command,
     owners_only,
     hide_in_help,
@@ -138,7 +139,13 @@ async fn sync(ctx: Context<'_>, guild_id: Option<u64>, copy: Option<bool>) -> Re
 }
 
 /// Syncs the commands globally
-#[poise::command(prefix_command, owners_only, hide_in_help, rename = "global")]
+#[poise::command(
+    discard_spare_arguments,
+    prefix_command,
+    owners_only,
+    hide_in_help,
+    rename = "global"
+)]
 async fn sync_global(ctx: Context<'_>) -> Result<(), Error> {
     let builders =
         poise::builtins::create_application_commands(&ctx.framework().options().commands);

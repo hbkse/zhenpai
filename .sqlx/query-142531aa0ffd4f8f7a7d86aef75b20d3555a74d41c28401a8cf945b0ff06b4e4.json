@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE draft_sessions SET status = 'decided', picked_slot = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "142531aa0ffd4f8f7a7d86aef75b20d3555a74d41c28401a8cf945b0ff06b4e4"
+}

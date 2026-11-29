@@ -26,7 +26,7 @@ pub async fn on_event(
 
 pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
 
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn map(ctx: Context<'_>) -> Result<(), Error> {
     let Some(api_key) = ctx.data().config.apex_api_key.clone() else {
         ctx.say("APEX_API_KEY is not configured.").await?;
@@ -101,7 +101,7 @@ fn map_message(data: &Value, now: i64) -> String {
 }
 
 /// Get the countdown to the next Apex Legends season/split
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn split(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say("Couldn't find a programatic way to do this")
         .await?;
@@ -109,7 +109,7 @@ async fn split(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Check which players are currently in game
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn playing(ctx: Context<'_>) -> Result<(), Error> {
     let Some(api_key) = ctx.data().config.apex_api_key.clone() else {
         ctx.say("APEX_API_KEY is not configured.").await?;

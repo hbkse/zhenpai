@@ -19,7 +19,9 @@ impl Config {
     pub fn from_env() -> Result<Self> {
         Ok(Self {
             discord_bot_token: required("DISCORD_BOT_TOKEN")?,
-            owner_id: required("OWNER_ID")?.parse().context("OWNER_ID must be an integer")?,
+            owner_id: required("OWNER_ID")?
+                .parse()
+                .context("OWNER_ID must be an integer")?,
             testing_guild_id: optional("TESTING_GUILD_ID")
                 .map(|v| v.parse())
                 .transpose()

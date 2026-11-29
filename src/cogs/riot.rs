@@ -279,7 +279,7 @@ fn leaderboard(mut players: Vec<(String, TftData)>) -> String {
 }
 
 /// Get TFT ranks for all friend
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn tft(ctx: Context<'_>) -> Result<(), Error> {
     let handle = ctx.say("Fetching tft stats...").await?;
 

@@ -24,7 +24,7 @@ pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
 const TOKEN_URL: &str = "https://data.wowtoken.app/token/current.json";
 
 /// Get the current price of a WoW token
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn wowtoken(ctx: Context<'_>) -> Result<(), Error> {
     let resp = ctx.data().http.get(TOKEN_URL).send().await?;
     // Like the Python bot: any non-200 response is silently ignored.

@@ -60,6 +60,7 @@ fn tag_name_from_message<'a>(content: &'a str, prefix: &str) -> Option<&'a str> 
 
 /// Get a tag by name
 #[poise::command(
+    discard_spare_arguments,
     prefix_command,
     slash_command,
     install_context = "Guild|User",
@@ -124,7 +125,7 @@ async fn update(ctx: Context<'_>, tag_name: String, #[rest] content: Rest) -> Re
 }
 
 /// Delete a tag
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn delete(ctx: Context<'_>, tag_name: String) -> Result<(), Error> {
     // The Python bot checked asyncpg's status string ("DELETE 0"), which is
     // always truthy, so it always answered "deleted". Kept as-is.
@@ -134,7 +135,7 @@ async fn delete(ctx: Context<'_>, tag_name: String) -> Result<(), Error> {
 }
 
 /// List all tags
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn taglist(ctx: Context<'_>) -> Result<(), Error> {
     let tags = db::get_all_tags(&ctx.data().pool).await?;
     // Like the Python bot, this needs a guild for the title (ctx.guild.name).

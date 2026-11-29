@@ -6,7 +6,6 @@
 
 // poise's generated parser calls `.into()` on String's `Infallible` parse
 // error, which rustc >= 1.100 reports as an unreachable call.
-#![allow(unreachable_code)]
 
 mod db;
 #[cfg(test)]

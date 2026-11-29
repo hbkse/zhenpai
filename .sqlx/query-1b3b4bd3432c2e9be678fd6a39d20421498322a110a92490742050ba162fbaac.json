@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ten_minute_channels (guild_id, channel_id) VALUES (1, 2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1b3b4bd3432c2e9be678fd6a39d20421498322a110a92490742050ba162fbaac"
+}

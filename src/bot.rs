@@ -29,7 +29,11 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
         | serenity::GatewayIntents::MESSAGE_CONTENT;
 
     let options = poise::FrameworkOptions {
-        commands: cogs::commands(),
+        commands: {
+            let mut commands = cogs::commands();
+            commands.push(help());
+            commands
+        },
         prefix_options: poise::PrefixFrameworkOptions {
             prefix: Some("!".into()),
             mention_as_prefix: false,
@@ -107,10 +111,17 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
         E::UnknownCommand { .. } | E::NotAnOwner { .. } => {}
         E::Setup { error, .. } => tracing::error!("setup failed: {error}"),
         E::EventHandler { error, event, .. } => {
-            tracing::warn!("event handler error in {}: {error}", event.snake_case_name())
+            tracing::warn!(
+                "event handler error in {}: {error}",
+                event.snake_case_name()
+            )
         }
         E::GuildOnly { ctx, .. } => {
-            reply(ctx, "This command cannot be used in private messages.".into()).await
+            reply(
+                ctx,
+                "This command cannot be used in private messages.".into(),
+            )
+            .await
         }
         E::CommandCheckFailed { error, ctx, .. } => {
             let text = error
@@ -118,10 +129,23 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
                 .unwrap_or_else(|| "You do not have permission to use this command.".into());
             reply(ctx, text).await
         }
-        E::MissingUserPermissions { ctx, .. } => {
-            reply(ctx, "You do not have permission to use this command.".into()).await
+        E::MissingUserPermissions {
+            ctx,
+            missing_permissions,
+            ..
+        } => {
+            let text = match missing_permissions {
+                Some(perms) => format!(
+                    "You are missing {} permission(s) to run this command.",
+                    join_names(&perms.get_permission_names())
+                ),
+                None => "You do not have permission to use this command.".into(),
+            };
+            reply(ctx, text).await
         }
-        E::ArgumentParse { error, input, ctx, .. } => {
+        E::ArgumentParse {
+            error, input, ctx, ..
+        } => {
             let text = if error.is::<poise::TooManyArguments>() {
                 "Too many argument(s)."
             } else if input.is_none() {
@@ -132,14 +156,25 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
             reply(ctx, text.into()).await
         }
         E::MissingBotPermissions { ctx, .. } => {
-            reply(ctx, "I don't have permissions in this server to do that.".into()).await
+            reply(
+                ctx,
+                "I don't have permissions in this server to do that.".into(),
+            )
+            .await
         }
         E::Command { error, ctx, .. } => {
             if is_forbidden(error.as_ref()) {
-                reply(ctx, "I don't have permissions in this server to do that (probably).".into())
-                    .await
+                reply(
+                    ctx,
+                    "I don't have permissions in this server to do that (probably).".into(),
+                )
+                .await
             } else if error.is::<ArgsError>() {
-                reply(ctx, "Something wrong with the command arguments (probably).".into()).await
+                reply(
+                    ctx,
+                    "Something wrong with the command arguments (probably).".into(),
+                )
+                .await
             } else {
                 tracing::warn!("command `{}` failed: {error}", ctx.command().qualified_name);
             }
@@ -149,6 +184,84 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
                 tracing::warn!("error while handling error: {e}");
             }
         }
+    }
+}
+
+/// Shows this message
+///
+/// Like discord.py's default help command: `!help` lists the visible commands,
+/// `!help <command>` shows one command's usage and description.
+#[poise::command(prefix_command, discard_spare_arguments)]
+async fn help(ctx: Context<'_>, command: Option<String>) -> Result<(), Error> {
+    let commands = &ctx.framework().options().commands;
+    let text = match command {
+        Some(name) => match find_command(commands, &name) {
+            Some(cmd) => command_help(cmd),
+            None => format!("No command called \"{name}\" found."),
+        },
+        None => command_list(commands),
+    };
+    ctx.say(format!("```\n{text}\n```")).await?;
+    Ok(())
+}
+
+fn find_command<'a>(commands: &'a [Command], name: &str) -> Option<&'a Command> {
+    commands
+        .iter()
+        .find(|c| !c.hide_in_help && (c.name == name || c.aliases.iter().any(|a| a == name)))
+}
+
+fn command_list(commands: &[Command]) -> String {
+    let mut visible: Vec<&Command> = commands
+        .iter()
+        .filter(|c| !c.hide_in_help && c.prefix_action.is_some())
+        .collect();
+    visible.sort_by(|a, b| a.name.cmp(&b.name));
+    let width = visible.iter().map(|c| c.name.len()).max().unwrap_or(0);
+    let mut out = String::from("Commands:\n");
+    for c in visible {
+        let desc = c.description.as_deref().unwrap_or("");
+        out.push_str(&format!("  {:<width$} {desc}\n", c.name));
+    }
+    out.push_str("\nType !help command for more info on a command.");
+    out
+}
+
+fn command_help(cmd: &Command) -> String {
+    let params: Vec<String> = cmd
+        .parameters
+        .iter()
+        .map(|p| {
+            if p.required {
+                format!("<{}>", p.name)
+            } else {
+                format!("[{}]", p.name)
+            }
+        })
+        .collect();
+    let mut out = format!("!{} {}", cmd.name, params.join(" "))
+        .trim_end()
+        .to_string();
+    if !cmd.aliases.is_empty() {
+        out.push_str(&format!("\nAliases: {}", cmd.aliases.join(", ")));
+    }
+    if let Some(desc) = cmd.help_text.as_deref().or(cmd.description.as_deref()) {
+        out.push_str(&format!("\n\n{desc}"));
+    }
+    let subs: Vec<&str> = cmd.subcommands.iter().map(|s| &*s.name).collect();
+    if !subs.is_empty() {
+        out.push_str(&format!("\n\nSubcommands: {}", subs.join(", ")));
+    }
+    out
+}
+
+/// discord.py's list formatting: "A", "A and B", "A, B, and C".
+fn join_names(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => (*one).to_string(),
+        [a, b] => format!("{a} and {b}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     }
 }
 
@@ -165,5 +278,17 @@ fn is_forbidden(error: &(dyn std::error::Error + Send + Sync + 'static)) -> bool
             resp.status_code == serenity::StatusCode::FORBIDDEN
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::join_names;
+
+    #[test]
+    fn joins_permission_names_like_discord_py() {
+        assert_eq!(join_names(&["Manage Channels"]), "Manage Channels");
+        assert_eq!(join_names(&["A", "B"]), "A and B");
+        assert_eq!(join_names(&["A", "B", "C"]), "A, B, and C");
     }
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ten_minute_channels (guild_id, channel_id, delete_after_minutes)\n             VALUES ($1, $2, $3)\n             ON CONFLICT (guild_id, channel_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "123049b372d27189763a06651d5d563b0c091308e2aacb4fe6cfb8e497e6acaf"
+}

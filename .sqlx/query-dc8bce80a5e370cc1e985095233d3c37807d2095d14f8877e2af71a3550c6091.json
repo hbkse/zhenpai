@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT guild_id, channel_id, delete_after_minutes FROM ten_minute_channels",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "guild_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ten_minute_channels",
+            "name": "guild_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "channel_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ten_minute_channels",
+            "name": "channel_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "delete_after_minutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ten_minute_channels",
+            "name": "delete_after_minutes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dc8bce80a5e370cc1e985095233d3c37807d2095d14f8877e2af71a3550c6091"
+}

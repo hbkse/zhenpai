@@ -59,19 +59,19 @@ fn invoking_message<'a>(ctx: Context<'a>) -> Option<&'a Message> {
     }
 }
 
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn ping(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say("pong").await?;
     Ok(())
 }
 
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn echo(ctx: Context<'_>, content: String) -> Result<(), Error> {
     ctx.say(content).await?;
     Ok(())
 }
 
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn asaman(ctx: Context<'_>, remove: Option<i64>) -> Result<(), Error> {
     let remove = remove.unwrap_or(0);
     let Some(msg) = invoking_message(ctx) else {
@@ -109,7 +109,7 @@ fn py_slice_from<T>(items: &[T], start: i64) -> &[T] {
 }
 
 /// Time yourself out. For your own good.
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn timeout(ctx: Context<'_>, minutes: Option<i64>) -> Result<(), Error> {
     let minutes = minutes.unwrap_or(1);
     if minutes > 1440 {
@@ -138,7 +138,7 @@ async fn timeout(ctx: Context<'_>, minutes: Option<i64>) -> Result<(), Error> {
 ///   !deletelast N - Delete last N messages
 ///   !deletelast N @user - Delete last N messages from specific user
 ///   Reply to a message - Delete up to and including that message
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn deletelast(ctx: Context<'_>, n: Option<i64>, user: Option<User>) -> Result<(), Error> {
     let Some(cmd_msg) = invoking_message(ctx) else {
         return Ok(());
@@ -276,7 +276,7 @@ async fn deletelast(ctx: Context<'_>, n: Option<i64>, user: Option<User>) -> Res
 /// Example: !nuke 5
 /// Example: !nuke 30
 /// Max: 2 hours (120 minutes)
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn nuke(ctx: Context<'_>, minutes: i64) -> Result<(), Error> {
     if minutes < 1 {
         ctx.say("❌ Please provide a valid number of minutes greater than 0.")
@@ -411,6 +411,7 @@ fn plural(n: i64) -> &'static str {
 
 /// Roll a number between 1 and n (default 100).
 #[poise::command(
+    discard_spare_arguments,
     prefix_command,
     slash_command,
     install_context = "Guild|User",
@@ -445,7 +446,7 @@ async fn display_name(ctx: Context<'_>) -> String {
 }
 
 /// Get the current time in Vietnam
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn vietnam(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say(timezone_time(chrono_tz::Asia::Ho_Chi_Minh, "Vietnam"))
         .await?;
@@ -453,7 +454,7 @@ async fn vietnam(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Get the current time in India
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn india(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say(timezone_time(chrono_tz::Asia::Kolkata, "India"))
         .await?;
@@ -461,7 +462,7 @@ async fn india(ctx: Context<'_>) -> Result<(), Error> {
 }
 
 /// Get the current time in Japan
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn japan(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say(timezone_time(chrono_tz::Asia::Tokyo, "Japan"))
         .await?;
@@ -477,7 +478,7 @@ fn timezone_time(tz: chrono_tz::Tz, country: &str) -> String {
 }
 
 /// Get a user's profile picture.
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn pfp(ctx: Context<'_>, user: User) -> Result<(), Error> {
     ctx.say(display_avatar_url(&user)).await?;
     Ok(())

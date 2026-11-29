@@ -25,7 +25,11 @@ pub fn init_tracing() {
 /// The last `n` log lines, oldest first.
 pub fn tail(n: usize) -> Vec<String> {
     let lines = LINES.lock().unwrap();
-    lines.iter().skip(lines.len().saturating_sub(n)).cloned().collect()
+    lines
+        .iter()
+        .skip(lines.len().saturating_sub(n))
+        .cloned()
+        .collect()
 }
 
 struct RingWriter;

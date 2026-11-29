@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO draft_responses (session_id, user_id, is_out, availability, updated_at)\n           VALUES ($1, $2, TRUE, '{}', NOW())\n           ON CONFLICT (session_id, user_id) DO UPDATE\n           SET is_out = TRUE, availability = '{}', updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c750126bf90f5098d4698687f75f4f1076d44dd202070410821e655a719c0170"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE voice_log_config SET enabled = true, updated_at = NOW() WHERE guild_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e08171bf024e7d25fe61eeec5824d348898bad2ab74a15b30b5101ff1324a02b"
+}

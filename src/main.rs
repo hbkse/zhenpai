@@ -4,6 +4,10 @@
 //! `zhenpai migrate`  apply pending database migrations, then exit
 //!                    (Railway runs this as the pre-deploy command)
 
+// poise 0.7's command macros convert `String` arguments through an `Infallible`
+// error type, which rustc flags as unreachable code in every command.
+#![allow(unreachable_code)]
+
 mod bot;
 mod cogs;
 mod config;

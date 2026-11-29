@@ -37,7 +37,7 @@ fn steam_suffix(steamid64: Option<i64>) -> String {
 ///
 /// Usage: !adduser <discord_id> <discord_username> [steamid64]
 /// Example: !adduser 123456789 "username" 76561198012345678
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn adduser(
     ctx: Context<'_>,
     discord_id: i64,
@@ -78,7 +78,7 @@ async fn adduser(
 /// Get information about a user
 ///
 /// Usage: !userinfo <discord_id>
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn userinfo(ctx: Context<'_>, discord_id: i64) -> Result<(), Error> {
     match db::get_user_by_discord_id(&ctx.data().pool, discord_id).await {
         Ok(Some(user)) => {
@@ -110,7 +110,7 @@ async fn userinfo(ctx: Context<'_>, discord_id: i64) -> Result<(), Error> {
 }
 
 /// List all users in the system
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn listusers(ctx: Context<'_>) -> Result<(), Error> {
     let result: Result<(), Error> = async {
         let users = db::get_all_users(&ctx.data().pool).await?;
@@ -148,7 +148,7 @@ async fn listusers(ctx: Context<'_>) -> Result<(), Error> {
 ///
 /// Usage: Reply to a message with a .txt or .json file attachment containing JSON user data with !loadusers
 /// The JSON should be an array of user objects with 'id', 'steamId', and 'handle' fields
-#[poise::command(prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command)]
 async fn loadusers(ctx: Context<'_>) -> Result<(), Error> {
     if let Err(e) = loadusers_inner(ctx).await {
         tracing::error!("Error in loadusers command: {e}");

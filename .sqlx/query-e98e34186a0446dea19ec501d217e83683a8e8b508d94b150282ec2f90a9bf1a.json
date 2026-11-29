@@ -1,0 +1,208 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, guild_id, channel_id, announcement_message_id, organizer_id, role_id, name,\n                  candidate_days, hour_start, hour_end, deadline, status, reminder_stage,\n                  day_of_reminder_sent, picked_slot, created_at\n           FROM draft_sessions WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "guild_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "guild_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "channel_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "channel_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "announcement_message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "announcement_message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "organizer_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "organizer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "role_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "role_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "candidate_days",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "candidate_days"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "hour_start",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "hour_start"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "hour_end",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "hour_end"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "deadline",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "deadline"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "reminder_stage",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "reminder_stage"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "day_of_reminder_sent",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "day_of_reminder_sent"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "picked_slot",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "picked_slot"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "draft_sessions",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "e98e34186a0446dea19ec501d217e83683a8e8b508d94b150282ec2f90a9bf1a"
+}

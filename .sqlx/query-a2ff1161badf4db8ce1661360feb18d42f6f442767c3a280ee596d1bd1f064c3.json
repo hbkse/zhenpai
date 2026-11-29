@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE draft_sessions SET day_of_reminder_sent = TRUE WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a2ff1161badf4db8ce1661360feb18d42f6f442767c3a280ee596d1bd1f064c3"
+}

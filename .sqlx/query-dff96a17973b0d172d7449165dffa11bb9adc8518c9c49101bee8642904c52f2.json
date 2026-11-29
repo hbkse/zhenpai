@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT guild_id, created_on, sent_on, deleted_on, reminder_type FROM remindme",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "guild_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "remindme",
+            "name": "guild_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_on",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "remindme",
+            "name": "created_on"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sent_on",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "remindme",
+            "name": "sent_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "deleted_on",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "remindme",
+            "name": "deleted_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reminder_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "remindme",
+            "name": "reminder_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "dff96a17973b0d172d7449165dffa11bb9adc8518c9c49101bee8642904c52f2"
+}

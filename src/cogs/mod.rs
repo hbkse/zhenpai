@@ -51,7 +51,21 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
             }
         )*};
     }
-    dispatch!(admin, apex, draft_scheduling, misc, remindme, reposts, riot, saturday, tags, ten_minute_channel, users, voice_logging, wow);
+    dispatch!(
+        admin,
+        apex,
+        draft_scheduling,
+        misc,
+        remindme,
+        reposts,
+        riot,
+        saturday,
+        tags,
+        ten_minute_channel,
+        users,
+        voice_logging,
+        wow
+    );
 }
 
 pub async fn start_background_tasks(ctx: &serenity::Context, data: &Data) {
