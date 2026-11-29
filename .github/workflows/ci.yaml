@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: zhenpai
+          POSTGRES_PASSWORD: zhenpai
+          POSTGRES_DB: zhenpai
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zhenpai"
+          --health-interval 2s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://zhenpai:zhenpai@localhost:5432/zhenpai
+      # Compile against the committed .sqlx query data, like the Docker build.
+      SQLX_OFFLINE: "true"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Migrations match the Flyway history
+        run: ci/check-migrations.sh postgres://zhenpai:zhenpai@localhost:5432 target/debug/zhenpai
+
+      - name: Migrate
+        run: target/debug/zhenpai migrate
+
+      - name: .sqlx query data is up to date
+        run: cargo sqlx prepare --check -- --all-targets
+
+      - name: Test
+        run: cargo test --locked

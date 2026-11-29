@@ -1,23 +1,28 @@
-# If deploying on Railway, environment variables are set from the secrets UI
-# and are injected in during build.
-# ARG DISCORD_BOT_TOKEN
+# zhenpai: Rust Discord bot. Built by Railway from the repo root.
+# Railway runs `zhenpai migrate` as the pre-deploy command, then `zhenpai`.
 
-FROM python:3.8-slim
+FROM rust:1.100-bookworm AS build
+WORKDIR /app
 
-ARG COMMIT_HASH
+# Build dependencies first so they are cached between source-only changes.
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo 'fn main() {}' > src/main.rs \
+    && cargo build --release --locked \
+    && rm -rf src
 
-WORKDIR /opt/app
+COPY src src
+COPY migrations migrations
+COPY .sqlx .sqlx
+# Queries are checked against the committed .sqlx data; no database at build time.
+ENV SQLX_OFFLINE=true
+RUN touch src/main.rs && cargo build --release --locked
 
-# Install git for discord.py installation from GitHub
-RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY . .
-
-# Expose port for Flask service
-EXPOSE 5000
-
-# Use a startup script to run both services
-CMD [ "python", "./start.py"]
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 zhenpai
+COPY --from=build /app/target/release/zhenpai /usr/local/bin/zhenpai
+USER zhenpai
+EXPOSE 5757
+CMD ["zhenpai"]

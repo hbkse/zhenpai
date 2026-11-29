@@ -2,19 +2,70 @@
 
 Community discord bot for people who #pretend-to-learn-to-code.
 
-Currently hosting and deploying to [Railway](https://railway.app/)
+Written in Rust ([serenity](https://github.com/serenity-rs/serenity) + [poise](https://github.com/serenity-rs/poise),
+[sqlx](https://github.com/launchbadge/sqlx) for Postgres) and hosted on [Railway](https://railway.app/).
 
 ## Running locally
 
 Local dev uses the `zhenpai-test` bot and a local Postgres in Docker. It never touches prod.
 
-1. Create `.env` from `.env.example`. Use the zhenpai-test bot token from the [Discord Developer Portal](https://discord.com/developers/applications), and point the `PG*` / `DATABASE_URL` values at `localhost:5432` (user, password and database `zhenpai`).
-2. Start Postgres and apply migrations: `docker compose up -d postgres-db && docker compose run --rm flyway`
-3. Create a venv (Python 3.10+; prod currently uses 3.8 but deps have moved on): `uv venv -p 3.12 myenv`
-4. Install packages: `VIRTUAL_ENV=myenv uv pip install -r requirements.txt`
-5. Run: `myenv/bin/python start.py`
+1. `cp .env.example .env` and fill in the zhenpai-test token from the
+   [Discord Developer Portal](https://discord.com/developers/applications), your `OWNER_ID`, and a `TESTING_GUILD_ID`
+   (slash commands register there on startup).
+2. Start Postgres: `docker compose up -d`
+3. Create or update the schema: `cargo run -- migrate`
+4. Run the bot: `cargo run`
 
 Reset the local database: `docker compose down -v`.
+
+## Tests and checks
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                 # DB tests use #[sqlx::test]; needs the local Postgres running
+```
+
+CI (`.github/workflows/ci.yaml`) runs the same checks on every PR, plus `ci/check-migrations.sh`.
+
+## Database migrations
+
+Migrations are plain SQL files in `migrations/`, named `<number>_<description>.sql`, applied in order by sqlx and
+recorded in the `_sqlx_migrations` table. They are compiled into the binary.
+
+- Add a change: create the next file, e.g. `migrations/0002_add_foo.sql`, run `cargo run -- migrate`, then
+  `cargo sqlx prepare -- --all-targets` if you changed any queries, and commit the `.sqlx/` changes.
+- Never edit a migration that has already been merged. sqlx stores a checksum and refuses to start if one changes.
+- Keep migrations additive. Anything that drops or rewrites data needs a fresh backup first (see below).
+
+`0001_baseline.sql` is the schema the old Flyway migrations (V1–V17, kept in `ci/flyway-history/`) produced. It is
+skipped on a database that already has it, which is the case in prod. `ci/check-migrations.sh` proves it matches the
+Flyway history exactly.
+
+## How deploys work
+
+Merging to `master` is a prod deploy:
+
+1. GitHub Actions CI runs. Railway's "Wait for CI" setting holds the deploy until CI passes.
+2. Railway builds the `Dockerfile`.
+3. The pre-deploy command `zhenpai migrate` applies pending migrations. If it fails, the deploy stops and the
+   previous version keeps running.
+4. Railway starts `zhenpai` and waits for `GET /health` to return 200 before switching traffic.
+
+To roll back, redeploy the previous deployment from the Railway dashboard (zhenpai service → Deployments).
+
+Railway service settings (set in the dashboard or with the Railway API; they are not stored in the repo):
+
+| Setting | Value |
+| --- | --- |
+| Source | `hbkse/zhenpai`, branch `master`, root directory `/` |
+| Builder | Dockerfile |
+| Pre-deploy command | `zhenpai migrate` |
+| Healthcheck path | `/health` |
+| Restart policy | On failure |
+| Watch paths | ignore `backup/**`, `**/*.md` |
+| Wait for CI | on |
+| Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `TFT_TOOLS_BASE_URL`, `PORT=5757` |
 
 ## Backups
 
@@ -26,10 +77,20 @@ To trigger a backup now, use the Railway dashboard: `pg-backup` service → Depl
 
 ### Restore from backup
 
+Prod's Postgres image has the `timescaledb` and `timescaledb_toolkit` extensions installed, so restore into a
+TimescaleDB image (for example `timescale/timescaledb-ha:pg15`), not plain Postgres.
+
 1. Get the bucket credentials from the Railway dashboard (`zhenpai-backups` → Credentials) and download a dump:
    `aws --endpoint-url "$ENDPOINT" s3 cp s3://<bucket>/zhenpai-<timestamp>.dump .`
-2. Check it locally first: `docker compose up -d postgres-db`, then
-   `pg_restore --no-owner --no-privileges -d postgresql://zhenpai:zhenpai@localhost:5432/<scratch db> zhenpai-<timestamp>.dump`
-3. Restoring into prod replaces live data, so take a fresh dump first. Then run
-   `pg_restore --clean --if-exists --no-owner --no-privileges -d "<prod DATABASE_URL>" zhenpai-<timestamp>.dump`.
-   This is a manual step for a human; it is not automated anywhere.
+2. Check it locally first:
+   ```sh
+   docker run -d --name restore-test -e POSTGRES_PASSWORD=x -v "$PWD":/in timescale/timescaledb-ha:pg15
+   docker exec restore-test psql -U postgres -c 'create database r'
+   docker exec restore-test psql -U postgres -d r -c 'create extension timescaledb; create extension timescaledb_toolkit; select timescaledb_pre_restore();'
+   docker exec restore-test pg_restore -U postgres -d r --no-owner --no-privileges /in/zhenpai-<timestamp>.dump
+   docker exec restore-test psql -U postgres -d r -c 'select timescaledb_post_restore();'
+   ```
+   Errors about Timescale catalog objects that already exist are expected.
+3. Restoring into prod replaces live data, so take a fresh dump first. Use the same pre/post-restore steps with
+   `pg_restore --clean --if-exists --no-owner --no-privileges -d "<prod DATABASE_URL>"`. This is a manual step for a
+   human; it is not automated anywhere.

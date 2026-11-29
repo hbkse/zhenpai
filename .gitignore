@@ -13,3 +13,4 @@ users.json
 .env.*
 !.env.example
 /target
+/.claude/worktrees/
