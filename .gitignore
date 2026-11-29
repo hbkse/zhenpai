@@ -12,3 +12,4 @@ flyway.conf
 users.json
 .env.*
 !.env.example
+/target
