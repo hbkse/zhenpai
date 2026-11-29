@@ -3,6 +3,11 @@
 # Required env: DATABASE_URL, S3_ENDPOINT, S3_BUCKET, S3_REGION,
 #               AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 # Optional env: RETENTION_DAYS (default 30), MIN_KEEP (default 7)
+#
+# Nothing here involves AWS. Railway buckets speak the S3 protocol, and aws-cli
+# is just the standard S3 client; it reads credentials from AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY. On Railway these reference the zhenpai-backups bucket's
+# own credentials, and every call is pinned to the bucket via --endpoint-url.
 set -eu
 
 : "${DATABASE_URL:?}" "${S3_ENDPOINT:?}" "${S3_BUCKET:?}" "${S3_REGION:?}"
