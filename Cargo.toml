@@ -9,6 +9,7 @@ axum = "0.8"
 chrono = "0.4.45"
 chrono-tz = "0.10.4"
 dotenvy = "0.15.7"
+indexmap = "2"
 interim = { version = "0.2", features = ["chrono_0_4"] }
 poise = "0.7"
 rand = "0.10.4"
