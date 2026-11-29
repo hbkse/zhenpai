@@ -1,6 +1,6 @@
 # zhenpai
 
-Community discord bot for people who #pretend-to-learn-to-code. [Invite Link](https://discord.com/api/oauth2/authorize?client_id=670839356872982538&permissions=4398046511089&scope=bot)
+Community discord bot for people who #pretend-to-learn-to-code.
 
 Currently hosting and deploying to [Railway](https://railway.app/)
 
