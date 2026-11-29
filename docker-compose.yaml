@@ -1,21 +1,24 @@
-version: "3.8"
-
 services:
   postgres-db:
-    image: postgres:12.9
+    image: postgres:15
     ports:
-      - ${PGPORT:-5432}:5432
+      - 127.0.0.1:${PGPORT:-5432}:5432
     environment:
       - POSTGRES_USER=${PGUSER}
       - POSTGRES_PASSWORD=${PGPASSWORD}
       - POSTGRES_DB=${PGDATABASE}
     volumes:
       - pg-zhenpai:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER} -d ${PGDATABASE}"]
+      interval: 2s
+      retries: 15
 
   flyway:
     image: flyway/flyway:9.8.1
     depends_on:
-      - postgres-db
+      postgres-db:
+        condition: service_healthy
     environment:
       - FLYWAY_URL=jdbc:postgresql://postgres-db:5432/${PGDATABASE}
       - FLYWAY_USER=${PGUSER}

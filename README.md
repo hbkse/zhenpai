@@ -6,16 +6,12 @@ Currently hosting and deploying to [Railway](https://railway.app/)
 
 ## Running locally
 
-Requires at least python 3.8.
+Local dev uses the `zhenpai-test` bot and a local Postgres in Docker. It never touches prod.
 
-Create your own `.env` file based on `.env.example`. You can create a bot and grab the token from the [Discord Developer Portal](https://discord.com/developers/applications)
+1. Create `.env` from `.env.example`. Use the zhenpai-test bot token from the [Discord Developer Portal](https://discord.com/developers/applications), and point the `PG*` / `DATABASE_URL` values at `localhost:5432` (user, password and database `zhenpai`).
+2. Start Postgres and apply migrations: `docker compose up -d postgres-db && docker compose run --rm flyway`
+3. Create a venv (Python 3.10+; prod currently uses 3.8 but deps have moved on): `uv venv -p 3.12 myenv`
+4. Install packages: `VIRTUAL_ENV=myenv uv pip install -r requirements.txt`
+5. Run: `myenv/bin/python start.py`
 
-Create venv: `python3 -m venv myenv`
-
-Activate venv: `source myenv/bin/activate`
-
-Install packages: `pip install --no-cache-dir -U -r requirements.txt`
-
-Run: `python3 start.py`.
-
-Deactivate venv: `deactivate`
+Reset the local database: `docker compose down -v`.

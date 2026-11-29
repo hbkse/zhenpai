@@ -10,3 +10,5 @@ data/*
 flyway.conf
 .vscode/
 users.json
+.env.*
+!.env.example
