@@ -11,7 +11,10 @@ chrono-tz = "0.10.4"
 dotenvy = "0.15.7"
 indexmap = "2"
 interim = { version = "0.2", features = ["chrono_0_4"] }
-poise = "0.7"
+# Defaults would pull serenity's rustls backend, whose websocket stack pins an old,
+# vulnerable rustls 0.22. Use native TLS for serenity instead.
+poise = { version = "0.7", default-features = false, features = ["cache", "chrono", "handle_panics"] }
+serenity = { version = "0.12.5", default-features = false, features = ["default_native_tls", "collector"] }
 rand = "0.10.4"
 regex = "1.13.2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
