@@ -37,7 +37,9 @@ Merging to `master` is a prod deploy:
 To roll back, redeploy the previous deployment from the Railway dashboard (zhenpai service → Deployments).
 
 The bot listens on `PORT` (5757), which must match the public domain's port in `.railway/railway.ts`.
-Slash commands register in the `TESTING_GUILD_ID` server at startup. `APEX_API_KEY` is only needed for `!map`.
+Slash commands sync to every server each time the bot starts, so a deploy adds, updates and removes them. Startup also
+clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!sync global` does the same sync by hand.
+`APEX_API_KEY` is only needed for `!map`.
 
 ## Railway setup
 

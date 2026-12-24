@@ -53,15 +53,16 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
             Box::pin(async move {
                 tracing::info!("Logged in as: {}", ready.user.name);
                 tracing::info!("Commit hash: {}", setup_config.commit_hash);
-                if let Some(guild_id) = setup_config.testing_guild_id {
-                    tracing::info!("Syncing commands to {guild_id}");
-                    poise::builtins::register_in_guild(
-                        ctx,
-                        &framework.options().commands,
-                        serenity::GuildId::new(guild_id),
-                    )
-                    .await?;
-                    tracing::info!("Finished syncing commands");
+                // Without its slash commands synced the bot is still useful, but a
+                // failed setup would leave it ignoring every command.
+                if let Err(error) = sync_commands(
+                    ctx,
+                    &framework.options().commands,
+                    setup_config.testing_guild_id,
+                )
+                .await
+                {
+                    tracing::error!("failed to sync slash commands: {error}");
                 }
                 Ok(Data {
                     pool,
@@ -77,6 +78,24 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
         .framework(framework)
         .await?;
     client.start().await?;
+    Ok(())
+}
+
+/// Replaces the global slash commands with the current ones, then clears the
+/// testing guild's own copies, which would show up as duplicates.
+async fn sync_commands(
+    ctx: &serenity::Context,
+    commands: &[Command],
+    testing_guild_id: Option<u64>,
+) -> Result<(), Error> {
+    let builders = poise::builtins::create_application_commands(commands);
+    let synced = serenity::Command::set_global_commands(ctx, builders).await?;
+    tracing::info!("Synced {} slash commands globally", synced.len());
+    if let Some(guild_id) = testing_guild_id {
+        serenity::GuildId::new(guild_id)
+            .set_commands(ctx, Vec::new())
+            .await?;
+    }
     Ok(())
 }
 

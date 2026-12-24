@@ -5,8 +5,8 @@ use anyhow::{Context as _, Result};
 pub struct Config {
     pub discord_bot_token: String,
     pub owner_id: u64,
-    /// Slash commands are registered to this guild on startup.
-    /// Global registration is manual via `!sync global`.
+    /// Startup syncs slash commands globally and clears this guild's own copies.
+    /// `!sync 0 true` copies them to a guild until the next start.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
     pub commit_hash: String,
