@@ -1,11 +1,14 @@
-//! Records who chats where and when, and who is in which voice channel when, for
-//! the activity stats. Message text is never stored.
+//! Records who chats where and when, and who is in which voice channel when, and
+//! shows it with `/stats`. Message text is never stored.
 //!
 //! - `chat`     new messages, one row each
 //! - `voice`    voice sessions, kept right across restarts and lost connections
 //! - `history`  fills in messages and voice sessions from before tracking started
 //! - `db`       the queries. What each table means is described in
 //!   `migrations/0005_add_activity.sql`
+//! - `show`     the `/stats` commands and buttons, and what is kept private
+//! - `summary`  turns what was recorded into numbers and words
+//! - `cards`    draws the pictures
 //!
 //! `/stats optout` stops recording someone and deletes what was recorded.
 
@@ -16,9 +19,12 @@ use poise::serenity_prelude as serenity;
 
 use crate::bot::{Command, Context, Data, Error};
 
+mod cards;
 mod chat;
 mod db;
 mod history;
+mod show;
+mod summary;
 mod voice;
 
 const CONFIRM_WITHIN: Duration = Duration::from_secs(60);
@@ -38,11 +44,15 @@ pub async fn on_event(
     data: &Data,
 ) -> Result<(), Error> {
     chat::on_event(ctx, event, &data.pool).await?;
-    voice::on_event(ctx, event, &data.pool).await
+    voice::on_event(ctx, event, &data.pool).await?;
+    show::on_event(ctx, event, data).await
 }
 
 /// Activity stats
-#[poise::command(slash_command, subcommands("optout", "optin"))]
+#[poise::command(
+    slash_command,
+    subcommands("show::member", "show::server", "show::private", "optout", "optin")
+)]
 async fn stats(_ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }

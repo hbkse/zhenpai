@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM activity_opt_outs\n         WHERE user_id = $1 AND opted_in_at IS NULL) AS \"out!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "out!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "814a415ed07079a0cc2895d84046f85b7af9d4e545f744e75580959eb4168e92"
+}

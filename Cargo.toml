@@ -25,3 +25,4 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 rusty-s3 = { version = "0.12", default-features = false, features = ["rustcrypto"] }
 sha2 = "0.11"
+resvg = { version = "0.51", default-features = false, features = ["text", "fontdb", "system-fonts", "memmap-fonts", "raster-images", "image-webp"] }

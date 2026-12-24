@@ -1,4 +1,4 @@
-//! Every query of the activity tables.
+//! Every query of the activity tables. What `/stats` reads is in `read`.
 
 use chrono::{DateTime, Utc};
 use poise::serenity_prelude as serenity;
@@ -6,6 +6,8 @@ use serenity::{ChannelId, GuildId, UserId};
 use sqlx::{PgPool, Postgres, Transaction};
 
 use super::chat::Place;
+
+pub mod read;
 
 /// The parts of a message that are kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +47,8 @@ pub struct Progress {
 
 pub struct Server {
     pub tracking_since: DateTime<Utc>,
+    pub chat_history_done_at: Option<DateTime<Utc>>,
+    pub voice_history_from: Option<DateTime<Utc>>,
     pub voice_history_done_at: Option<DateTime<Utc>>,
 }
 
@@ -130,7 +134,8 @@ pub async fn add_server(pool: &PgPool, guild_id: GuildId, now: DateTime<Utc>) ->
 pub async fn get_server(pool: &PgPool, guild_id: GuildId) -> sqlx::Result<Option<Server>> {
     sqlx::query_as!(
         Server,
-        "SELECT tracking_since, voice_history_done_at FROM activity_servers WHERE guild_id = $1",
+        "SELECT tracking_since, chat_history_done_at, voice_history_from, voice_history_done_at
+         FROM activity_servers WHERE guild_id = $1",
         id(guild_id)
     )
     .fetch_optional(pool)

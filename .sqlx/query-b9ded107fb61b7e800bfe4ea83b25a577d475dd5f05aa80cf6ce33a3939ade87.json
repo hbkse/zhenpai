@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tracking_since, chat_history_done_at, voice_history_from, voice_history_done_at\n         FROM activity_servers WHERE guild_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tracking_since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "activity_servers",
+            "name": "tracking_since"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "chat_history_done_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "activity_servers",
+            "name": "chat_history_done_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "voice_history_from",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "activity_servers",
+            "name": "voice_history_from"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "voice_history_done_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "activity_servers",
+            "name": "voice_history_done_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b9ded107fb61b7e800bfe4ea83b25a577d475dd5f05aa80cf6ce33a3939ade87"
+}

@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT channel_id, COUNT(*) AS \"count!\", MIN(sent_at) AS \"first!\"\n         FROM activity_messages\n         WHERE guild_id = $1 AND ($2::bigint IS NULL OR user_id = $2)\n             AND ($3::bigint[] IS NULL OR channel_id = ANY($3)) AND sent_at >= $4\n         GROUP BY channel_id ORDER BY 2 DESC, channel_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activity_messages",
+            "name": "channel_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "first!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "bd26a3ab0580d4a66364b1495e65298b03c346aa1e09e84af23617b6e27e19e3"
+}

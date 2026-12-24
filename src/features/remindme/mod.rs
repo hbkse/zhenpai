@@ -30,7 +30,7 @@ const REMINDER_LOOP: Duration = Duration::from_secs(60);
 
 /// Discord doesn't expose a user's timezone, so relative times assume
 /// US/Central.
-const USER_TIMEZONE: Tz = Central;
+pub const USER_TIMEZONE: Tz = Central;
 
 pub fn commands() -> Vec<Command> {
     vec![remind(), remindme(), remindus()]

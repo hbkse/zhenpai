@@ -18,8 +18,10 @@ ENV SQLX_OFFLINE=true
 RUN touch src/main.rs && cargo build --release --locked
 
 FROM debian:bookworm-slim
+# Inter is the font of the /stats pictures. The Noto fonts cover names it has no letters for.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+        fonts-inter fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 zhenpai
 COPY --from=build /app/target/release/zhenpai /usr/local/bin/zhenpai

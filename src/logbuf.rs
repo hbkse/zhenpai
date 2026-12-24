@@ -14,7 +14,10 @@ static LINES: LazyLock<Mutex<VecDeque<String>>> =
 
 pub fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,serenity=warn,poise=warn,sqlx=warn,tracing=warn"));
+        // usvg warns about every name that needs a font other than Inter.
+        .unwrap_or_else(|_| {
+            EnvFilter::new("info,serenity=warn,poise=warn,sqlx=warn,tracing=warn,usvg=error")
+        });
     tracing_subscriber::registry()
         .with(filter)
         // Colour only on a terminal; Railway shows raw escape codes otherwise.
