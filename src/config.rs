@@ -9,8 +9,35 @@ pub struct Config {
     /// `!sync 0 true` copies them to a guild until the next start.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
+    /// Where copies of tagged files are kept. Without it, tags only store links.
+    pub tag_bucket: Option<TagBucket>,
     pub commit_hash: String,
     pub port: u16,
+}
+
+/// An S3-compatible bucket.
+#[derive(Debug, Clone)]
+pub struct TagBucket {
+    pub name: String,
+    pub endpoint: String,
+    pub region: String,
+    pub access_key_id: String,
+    pub secret_key: String,
+}
+
+impl TagBucket {
+    fn from_env() -> Result<Option<Self>> {
+        let Some(name) = optional("TAG_BUCKET") else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            name,
+            endpoint: required("TAG_BUCKET_ENDPOINT")?,
+            region: required("TAG_BUCKET_REGION")?,
+            access_key_id: required("TAG_BUCKET_ACCESS_KEY_ID")?,
+            secret_key: required("TAG_BUCKET_SECRET_KEY")?,
+        }))
+    }
 }
 
 impl Config {
@@ -25,6 +52,7 @@ impl Config {
                 .transpose()
                 .context("TESTING_GUILD_ID must be an integer")?,
             apex_api_key: optional("APEX_API_KEY"),
+            tag_bucket: TagBucket::from_env()?,
             commit_hash: optional("COMMIT_HASH")
                 .or_else(|| optional("RAILWAY_GIT_COMMIT_SHA"))
                 .unwrap_or_else(|| "local".into()),

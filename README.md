@@ -42,7 +42,7 @@ clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!
 ## Railway setup
 
 `.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`,
-the backup bucket and the old Postgres 15 database (`Postgres`), which nothing uses any more.
+the backup bucket and the bucket for tag files (`zhenpai-tags`).
 Secrets are written as `preserve()`, which keeps the value stored in Railway.
 
 Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
@@ -54,8 +54,20 @@ npx @railway/cli config plan --project 51e9946b-e9fd-4427-80b9-205092a03f12 --en
 ```
 
 Read the plan before running the same command with `apply` in place of `plan`. Never apply a plan that deletes or
-replaces a database, a volume or the bucket. If someone changes a setting in the dashboard, the next plan shows it as a
+replaces a database, a volume or a bucket. If someone changes a setting in the dashboard, the next plan shows it as a
 difference: copy it into the file, or the next apply undoes it.
+
+## Tag files
+
+When someone saves a tag with a picture or a Discord file link, the bot keeps its own copy in the private `zhenpai-tags`
+bucket and posts that copy, so the tag still works after the original is deleted. `tags.content` always keeps the
+original link, and the bot posts that if there is no copy.
+
+- Files are named after their contents and are never deleted, even when the tag is. Don't add cleanup or expiry.
+- Only attachments and links to Discord's own file servers are copied, up to 10 MB. Other links are saved as links.
+- The bot reads the bucket's settings from `TAG_BUCKET`, `TAG_BUCKET_ENDPOINT`, `TAG_BUCKET_REGION`,
+  `TAG_BUCKET_ACCESS_KEY_ID` and `TAG_BUCKET_SECRET_KEY`. Without `TAG_BUCKET`, tags only store links.
+- `pg-backup` doesn't cover the bucket.
 
 ## Error alerts
 
