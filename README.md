@@ -41,8 +41,8 @@ Slash commands register in the `TESTING_GUILD_ID` server at startup. `APEX_API_K
 
 ## Railway setup
 
-`.railway/railway.ts` describes the whole Railway project: the bot, Postgres, `pg-backup`, the backup bucket, the
-volumes and an unused MySQL database. Secrets are written as `preserve()`, which keeps the value stored in Railway.
+`.railway/railway.ts` describes the whole Railway project: the bot, Postgres, `pg-backup` and the backup bucket.
+Secrets are written as `preserve()`, which keeps the value stored in Railway.
 
 Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
 that is signed in to Railway (`npx @railway/cli login`):
