@@ -132,6 +132,17 @@ async fn a_lost_connection_is_not_counted(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn ends_sessions_in_servers_no_longer_recorded(pool: PgPool) {
+    for (guild, user) in [(GUILD, ANN), (GuildId::new(2), BOB)] {
+        change_voice_channel(&pool, guild, user, Some(LOUNGE), t(0))
+            .await
+            .unwrap();
+    }
+    end_sessions_elsewhere(&pool, &[GUILD]).await.unwrap();
+    assert_eq!(sessions(&pool).await, ["11 21 0-0+", "12 21 0-0~"]);
+}
+
+#[sqlx::test]
 async fn messages_are_stored_once(pool: PgPool) {
     add_messages(&pool, GUILD, GENERAL, &[post(1, ANN, 0)])
         .await

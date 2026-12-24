@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -19,7 +20,9 @@ use regex::Regex;
 use serenity::MessagePagination::{After, Before};
 use serenity::{ChannelId, ChannelType, GuildId, MessageId, UserId};
 use sqlx::PgPool;
+use tokio::time::timeout;
 
+use super::SERVERS;
 use super::chat::{Place, is_from_a_person, place};
 use super::db::{self, PastSession, Post, Progress};
 use super::voice::afk_channel;
@@ -31,23 +34,41 @@ const START_AFTER: Duration = Duration::from_secs(60);
 const REPEAT_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(10 * 60);
 const PAUSE: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 1 });
+/// Serenity's requests have no time limit of their own.
+const TIMEOUT: Duration = Duration::from_secs(120);
+const LOG_EVERY: u64 = 100;
 /// The most Discord returns at once, for messages and for threads.
 const PAGE: u8 = 100;
 
+#[derive(Debug, Clone, Copy)]
+enum History {
+    Chat,
+    VoiceLog,
+}
+
+/// Chat and voice are read side by side, because either can take hours.
 pub async fn run(ctx: serenity::Context, pool: PgPool) {
     tokio::time::sleep(START_AFTER).await;
+    tokio::join!(
+        keep_filling(&ctx, &pool, History::Chat),
+        keep_filling(&ctx, &pool, History::VoiceLog),
+    );
+}
+
+async fn keep_filling(ctx: &serenity::Context, pool: &PgPool, history: History) {
     loop {
         let mut wait = REPEAT_EVERY;
-        for guild_id in ctx.cache.guilds() {
-            if let Err(e) = fill_voice(&ctx, &pool, guild_id).await {
+        for &guild_id in SERVERS {
+            let result = match history {
+                History::Chat => fill_chat(ctx, pool, guild_id).await,
+                History::VoiceLog => fill_voice(ctx, pool, guild_id).await,
+            };
+            if let Err(e) = result {
                 wait = RETRY_AFTER;
-                tracing::error!("could not read the voice log of server {guild_id}: {e}");
-            }
-            if let Err(e) = fill_chat(&ctx, &pool, guild_id).await {
-                wait = RETRY_AFTER;
-                tracing::error!("could not read the chat history of server {guild_id}: {e}");
+                tracing::error!("could not read the {history:?} history of server {guild_id}: {e}");
             }
         }
+        tracing::info!("Finished a pass over the {history:?} history");
         tokio::time::sleep(wait).await;
     }
 }
@@ -160,7 +181,17 @@ async fn get_page(
     channel_id: ChannelId,
     from: Option<serenity::MessagePagination>,
 ) -> Result<Vec<serenity::Message>, Error> {
-    let page = http.get_messages(channel_id, from, Some(PAGE)).await?;
+    static REQUESTS: AtomicU64 = AtomicU64::new(0);
+    let page = timeout(TIMEOUT, http.get_messages(channel_id, from, Some(PAGE))).await??;
+    let requests = REQUESTS.fetch_add(1, Ordering::Relaxed) + 1;
+    if requests.is_multiple_of(LOG_EVERY)
+        && let Some(message) = page.first()
+    {
+        tracing::info!(
+            "Reading history: {requests} requests so far, now at {} in channel {channel_id}",
+            message.id.created_at()
+        );
+    }
     tokio::time::sleep(PAUSE).await;
     Ok(page)
 }
@@ -196,7 +227,8 @@ async fn archived_threads(
         }
         let route = serenity::Route::ChannelArchivedPublicThreads { channel_id };
         let request = serenity::Request::new(route, serenity::LightMethod::Get);
-        let page: serenity::ThreadsData = http.fire(request.params(Some(params))).await?;
+        let request = http.fire(request.params(Some(params)));
+        let page: serenity::ThreadsData = timeout(TIMEOUT, request).await??;
         tokio::time::sleep(PAUSE).await;
         let done = !page.has_more || page.threads.is_empty();
         threads.extend(page.threads);

@@ -23,6 +23,7 @@ use sqlx::PgPool;
 use tokio::sync::Mutex;
 
 use super::db::{self, Before};
+use super::is_enabled;
 use crate::bot::{Data, Error};
 
 const SYNC_EVERY: Duration = Duration::from_secs(15);
@@ -35,7 +36,7 @@ static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
 
 #[derive(Default)]
 struct State {
-    /// The servers the bot is in, and whether everything in them has been seen without a
+    /// The recorded servers the bot is in, and whether everything in them has been seen without a
     /// gap since their last sync.
     followed: HashMap<serenity::GuildId, bool>,
     /// The last sign of life from Discord. Serenity doesn't say when a connection is lost,
@@ -123,7 +124,7 @@ pub async fn on_event(
     let mut state = STATE.lock().await;
     match event {
         serenity::FullEvent::Ready { .. } => state.on_ready(),
-        serenity::FullEvent::GuildCreate { guild, .. } => {
+        serenity::FullEvent::GuildCreate { guild, .. } if is_enabled(guild.id) => {
             state.on_guild_create(guild.id);
             db::add_server(pool, guild.id, now).await?;
             sync(ctx, pool, &mut state, guild.id).await?;

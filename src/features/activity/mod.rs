@@ -10,6 +10,7 @@
 //! - `summary`  turns what was recorded into numbers and words
 //! - `cards`    draws the pictures
 //!
+//! Only the servers in [`SERVERS`] are recorded, and only they have the `/stats` command.
 //! `/stats optout` stops recording someone and deletes what was recorded.
 
 use std::time::Duration;
@@ -27,6 +28,20 @@ mod show;
 mod summary;
 mod voice;
 
+/// The servers whose activity is recorded. Nothing about any other server is stored.
+pub const SERVERS: &[serenity::GuildId] = &[
+    serenity::GuildId::new(228684239758032896), // Gentleman's TeamSpeak
+];
+
+pub fn is_enabled(guild_id: serenity::GuildId) -> bool {
+    SERVERS.contains(&guild_id)
+}
+
+/// Commands that only the servers above have.
+pub fn is_activity_command(command: &Command) -> bool {
+    command.name == "stats"
+}
+
 const CONFIRM_WITHIN: Duration = Duration::from_secs(60);
 
 pub fn commands() -> Vec<Command> {
@@ -34,6 +49,9 @@ pub fn commands() -> Vec<Command> {
 }
 
 pub async fn start(ctx: &serenity::Context, data: &Data) {
+    if let Err(e) = db::end_sessions_elsewhere(&data.pool, SERVERS).await {
+        tracing::error!("could not end voice sessions in servers that aren't recorded: {e}");
+    }
     tokio::spawn(voice::run(ctx.clone(), data.clone()));
     tokio::spawn(history::run(ctx.clone(), data.pool.clone()));
 }

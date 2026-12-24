@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_voice_sessions SET ongoing = false\n         WHERE ongoing AND guild_id <> ALL($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a9644c3a6325b569ab15fffcc5753e538b00097b3c65f344235452e1dd872b92"
+}

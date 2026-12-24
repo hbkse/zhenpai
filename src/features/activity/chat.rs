@@ -3,7 +3,7 @@
 use poise::serenity_prelude as serenity;
 use sqlx::PgPool;
 
-use super::db;
+use super::{db, is_enabled};
 use crate::bot::Error;
 
 /// Where a message counts: its channel, and the thread if it's in one.
@@ -24,7 +24,7 @@ pub async fn on_event(
     let Some(guild_id) = new_message.guild_id else {
         return Ok(());
     };
-    if !is_from_a_person(new_message) {
+    if !is_enabled(guild_id) || !is_from_a_person(new_message) {
         return Ok(());
     }
     if let Some(place) = find_place(ctx, guild_id, new_message.channel_id).await? {
