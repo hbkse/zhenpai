@@ -21,8 +21,6 @@ mod db;
 mod history;
 mod voice;
 
-pub use voice::ConnectionWatcher;
-
 const CONFIRM_WITHIN: Duration = Duration::from_secs(60);
 
 pub fn commands() -> Vec<Command> {
@@ -30,7 +28,7 @@ pub fn commands() -> Vec<Command> {
 }
 
 pub async fn start(ctx: &serenity::Context, data: &Data) {
-    tokio::spawn(voice::run(ctx.clone(), data.pool.clone()));
+    tokio::spawn(voice::run(ctx.clone(), data.clone()));
     tokio::spawn(history::run(ctx.clone(), data.pool.clone()));
 }
 

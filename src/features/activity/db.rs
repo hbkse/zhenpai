@@ -208,21 +208,31 @@ pub async fn change_voice_channel(
     tx.commit().await
 }
 
-/// Make the ongoing sessions match who is in voice right now. After a gap in what the
-/// bot saw, sessions from before it end where they were left and nobody's continues.
+/// Whether the bot has seen everything in a server up to now.
+#[derive(Debug, Clone, Copy)]
+pub enum Before {
+    Followed,
+    /// It hasn't. If a lost connection is why, this is when it was last known to work.
+    Gap(Option<DateTime<Utc>>),
+}
+
+/// Make the ongoing sessions match who is in voice right now. After a gap, sessions from
+/// before it end where they were left, and nobody's continues.
 pub async fn sync_voice(
     pool: &PgPool,
     guild_id: GuildId,
     in_voice: &[(UserId, ChannelId)],
     now: DateTime<Utc>,
-    after_gap: bool,
+    before: Before,
 ) -> sqlx::Result<()> {
     let mut tx = begin_recording(pool).await?;
-    if after_gap {
+    if let Before::Gap(lost_at) = before {
         sqlx::query!(
-            "UPDATE activity_voice_sessions SET ongoing = false
+            "UPDATE activity_voice_sessions
+             SET ongoing = false, ended_at = GREATEST(started_at, LEAST(ended_at, $2))
              WHERE ongoing AND guild_id = $1",
-            id(guild_id)
+            id(guild_id),
+            lost_at
         )
         .execute(&mut *tx)
         .await?;

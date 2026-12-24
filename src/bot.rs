@@ -20,6 +20,7 @@ pub struct Data {
     pub http: reqwest::Client,
     pub config: Arc<Config>,
     pub start_time: chrono::DateTime<chrono::Local>,
+    pub shard_manager: Arc<serenity::ShardManager>,
 }
 
 pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
@@ -69,6 +70,7 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
                     http: reqwest::Client::new(),
                     config: setup_config,
                     start_time: chrono::Local::now(),
+                    shard_manager: framework.shard_manager().clone(),
                 })
             })
         })
@@ -76,7 +78,6 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
 
     let mut client = serenity::ClientBuilder::new(&config.discord_bot_token, intents)
         .framework(framework)
-        .event_handler(features::activity::ConnectionWatcher)
         .await?;
     client.start().await?;
     Ok(())
