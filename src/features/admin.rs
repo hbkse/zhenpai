@@ -2,7 +2,7 @@
 
 use poise::serenity_prelude as serenity;
 
-use crate::bot::{Command, Context, Data, Error};
+use crate::bot::{Command, Context, Data, Error, global_commands, guild_commands};
 
 pub fn commands() -> Vec<Command> {
     vec![debug(), servers(), change_status(), logs(), sync()]
@@ -109,8 +109,8 @@ fn yaml_block(lines: &[String], limit: usize) -> String {
 
 /// Syncs the slash commands with the given guild
 ///
-/// With `copy`, registers every slash command to the guild. Without it, clears
-/// the guild's own commands and leaves only the global ones.
+/// With `copy`, also registers the global slash commands to the guild. Without it, leaves
+/// only those that this guild alone has.
 #[poise::command(
     discard_spare_arguments,
     prefix_command,
@@ -124,11 +124,11 @@ async fn sync(ctx: Context<'_>, guild_id: Option<u64>, copy: Option<bool>) -> Re
         Some(id) if id != 0 => serenity::GuildId::new(id),
         _ => ctx.guild_id().ok_or("sync used outside a guild")?,
     };
-    let builders = if copy.unwrap_or(false) {
-        poise::builtins::create_application_commands(&ctx.framework().options().commands)
-    } else {
-        Vec::new()
-    };
+    let commands = &ctx.framework().options().commands;
+    let mut builders = guild_commands(commands, guild);
+    if copy.unwrap_or(false) {
+        builders.extend(global_commands(commands));
+    }
     let synced = guild.set_commands(ctx, builders).await?;
     ctx.say(format!("Successfully synced {} commands", synced.len()))
         .await?;
@@ -144,8 +144,7 @@ async fn sync(ctx: Context<'_>, guild_id: Option<u64>, copy: Option<bool>) -> Re
     rename = "global"
 )]
 async fn sync_global(ctx: Context<'_>) -> Result<(), Error> {
-    let builders =
-        poise::builtins::create_application_commands(&ctx.framework().options().commands);
+    let builders = global_commands(&ctx.framework().options().commands);
     let synced = serenity::Command::set_global_commands(ctx, builders).await?;
     ctx.say(format!("Successfully synced {} commands", synced.len()))
         .await?;

@@ -258,6 +258,19 @@ pub async fn sync_voice(
     tx.commit().await
 }
 
+/// End what was ongoing in servers that are no longer recorded, at the last time it was seen.
+pub async fn end_sessions_elsewhere(pool: &PgPool, recorded: &[GuildId]) -> sqlx::Result<()> {
+    let recorded: Vec<i64> = recorded.iter().map(|g| id(*g)).collect();
+    sqlx::query!(
+        "UPDATE activity_voice_sessions SET ongoing = false
+         WHERE ongoing AND guild_id <> ALL($1)",
+        &recorded
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Does nothing for someone who already has an ongoing session.
 async fn start_sessions(
     tx: &mut Transaction<'static, Postgres>,

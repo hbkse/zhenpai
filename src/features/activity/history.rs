@@ -22,6 +22,7 @@ use serenity::{ChannelId, ChannelType, GuildId, MessageId, UserId};
 use sqlx::PgPool;
 use tokio::time::timeout;
 
+use super::SERVERS;
 use super::chat::{Place, is_from_a_person, place};
 use super::db::{self, PastSession, Post, Progress};
 use super::voice::afk_channel;
@@ -57,7 +58,7 @@ pub async fn run(ctx: serenity::Context, pool: PgPool) {
 async fn keep_filling(ctx: &serenity::Context, pool: &PgPool, history: History) {
     loop {
         let mut wait = REPEAT_EVERY;
-        for guild_id in ctx.cache.guilds() {
+        for &guild_id in SERVERS {
             let result = match history {
                 History::Chat => fill_chat(ctx, pool, guild_id).await,
                 History::VoiceLog => fill_voice(ctx, pool, guild_id).await,
@@ -67,7 +68,7 @@ async fn keep_filling(ctx: &serenity::Context, pool: &PgPool, history: History) 
                 tracing::error!("could not read the {history:?} history of server {guild_id}: {e}");
             }
         }
-        tracing::info!("Finished a pass over the {history:?} history of every server");
+        tracing::info!("Finished a pass over the {history:?} history");
         tokio::time::sleep(wait).await;
     }
 }

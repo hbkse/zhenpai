@@ -83,22 +83,50 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Replaces the global slash commands with the current ones, then clears the
-/// testing guild's own copies, which would show up as duplicates.
+/// Replaces the global slash commands with the current ones, then does the same for the
+/// servers that have commands of their own. The testing guild's copies are cleared, because
+/// they would show up as duplicates.
 async fn sync_commands(
     ctx: &serenity::Context,
     commands: &[Command],
     testing_guild_id: Option<u64>,
 ) -> Result<(), Error> {
-    let builders = poise::builtins::create_application_commands(commands);
-    let synced = serenity::Command::set_global_commands(ctx, builders).await?;
+    let synced = serenity::Command::set_global_commands(ctx, global_commands(commands)).await?;
     tracing::info!("Synced {} slash commands globally", synced.len());
-    if let Some(guild_id) = testing_guild_id {
-        serenity::GuildId::new(guild_id)
-            .set_commands(ctx, Vec::new())
+    let mut guild_ids = features::activity::SERVERS.to_vec();
+    guild_ids.extend(testing_guild_id.map(serenity::GuildId::new));
+    for guild_id in guild_ids {
+        guild_id
+            .set_commands(ctx, guild_commands(commands, guild_id))
             .await?;
     }
     Ok(())
+}
+
+/// The slash commands that every server has.
+pub fn global_commands(commands: &[Command]) -> Vec<serenity::CreateCommand> {
+    slash_commands(commands, |c| !features::activity::is_activity_command(c))
+}
+
+/// The slash commands that only this server has.
+pub fn guild_commands(
+    commands: &[Command],
+    guild_id: serenity::GuildId,
+) -> Vec<serenity::CreateCommand> {
+    slash_commands(commands, |c| {
+        features::activity::is_activity_command(c) && features::activity::is_enabled(guild_id)
+    })
+}
+
+fn slash_commands(
+    commands: &[Command],
+    include: impl Fn(&Command) -> bool,
+) -> Vec<serenity::CreateCommand> {
+    commands
+        .iter()
+        .filter(|c| include(c))
+        .flat_map(|c| poise::builtins::create_application_commands(std::slice::from_ref(c)))
+        .collect()
 }
 
 static BACKGROUND_STARTED: AtomicBool = AtomicBool::new(false);
@@ -306,7 +334,27 @@ fn is_forbidden(error: &(dyn std::error::Error + Send + Sync + 'static)) -> bool
 
 #[cfg(test)]
 mod tests {
-    use super::join_names;
+    use super::*;
+
+    #[test]
+    fn stats_is_registered_only_where_activity_is_recorded() {
+        let commands = features::commands();
+        let names = |builders: Vec<serenity::CreateCommand>| -> Vec<String> {
+            let name = |b| {
+                serde_json::to_value(b).unwrap()["name"]
+                    .as_str()
+                    .unwrap()
+                    .into()
+            };
+            builders.into_iter().map(name).collect()
+        };
+        let global = names(global_commands(&commands));
+        assert!(global.contains(&"tag".into()) && !global.contains(&"stats".into()));
+        let enabled = features::activity::SERVERS[0];
+        assert_eq!(names(guild_commands(&commands, enabled)), ["stats"]);
+        let other = serenity::GuildId::new(1);
+        assert!(names(guild_commands(&commands, other)).is_empty());
+    }
 
     #[test]
     fn joins_permission_names() {
