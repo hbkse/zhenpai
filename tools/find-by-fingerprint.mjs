@@ -1,11 +1,11 @@
 // One-off, read-only: look for other copies of lost Discord uploads.
-// Usage: node find-by-fingerprint.mjs <backup folder> <recovered folder> <new output folder> <tag>...
+// Usage: node find-by-fingerprint.mjs <backup folder> <recovered folder> <new output folder> <tag>=<days before>,<days after>...
+// Searches one server, the one in FP_GUILD, only around each tag's upload date.
 // Needs the npm package `thumbhash`. Reads DISCORD_BOT_TOKEN from the environment, never prints it.
 //
 // 1. Discord keeps the size and a tiny blurred preview (a "thumbhash") of an image inside every message
 //    that shows it, even after the file is gone. Read those from the posts found earlier.
-// 2. Page through image posts in the servers the bot can already read, and compare size and preview.
-// 3. Ask the Internet Archive whether it saved the original links.
+// 2. Page through that server's image posts, and compare size and preview.
 //
 // Only GET requests. Prints where a matching image was posted, but not what anyone wrote.
 import { createHash } from "node:crypto";
@@ -13,7 +13,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { thumbHashToRGBA } from "thumbhash";
 
-const [backup, recovered, out, ...names] = process.argv.slice(2);
+const [backup, recovered, out, ...specs] = process.argv.slice(2);
+const windows = new Map(specs.map((s) => { const [tag, days] = s.split("="); return [tag, days.split(",").map(Number)]; }));
+const names = [...windows.keys()];
+const DAY = 86_400_000n << 22n;
 mkdirSync(out, { recursive: true });
 if (readdirSync(out).length) throw new Error("output folder is not empty");
 const deadline = Date.now() + 8 * 60_000;
@@ -85,70 +88,52 @@ for (const name of names) {
   targets.push({ name, path, channelId, attachmentId, posts, look, near: [] });
 }
 
-async function archive(path) {
-  const result = [];
-  for (const host of ["cdn.discordapp.com", "media.discordapp.net"]) {
-    try {
-      const q = new URLSearchParams({ url: host + path, matchType: "prefix", output: "json", limit: "20" });
-      const res = await fetch(`https://web.archive.org/cdx/search/cdx?${q}`, { signal: AbortSignal.timeout(60_000) });
-      if (!res.ok) { result.push(`${host}: HTTP ${res.status}`); continue; }
-      const [, ...rows] = JSON.parse((await res.text()) || "[]");
-      result.push(...(rows.length ? rows.map(([, ts, original, type, status]) => ({ ts, original, type, status })) : [`${host}: never archived`]));
-    } catch (e) { result.push(`${host}: ${e.cause?.code ?? e.name}`); }
-  }
-  return result;
-}
-
-const guilds = (await api("/users/@me/guilds")).json;
-const wanted = targets.filter((t) => t.look);
 const scans = [];
 let matched = 0;
-if (wanted.length) {
-  // The server that these tags were used in goes first.
-  const used = (g) => targets.reduce((n, t) => n + t.posts.filter((p) => p.link.includes(`/${g.id}/`)).length, 0);
-  for (const g of [...guilds].sort((a, b) => used(b) - used(a))) {
-    let before;
-    const scan = { server: g.name, posts: 0, images: 0 };
-    scans.push(scan);
-    while (Date.now() < deadline) {
-      const q = new URLSearchParams({ has: "image", limit: "25", include_nsfw: "true", ...(before && { max_id: before }) });
-      const s = await api(`/guilds/${g.id}/messages/search?${q}`);
-      if (s.status !== 200) { scan.stopped = `HTTP ${s.status}`; break; }
-      const messages = s.json.messages.flat();
-      scan.total ??= s.json.total_results;
-      if (!messages.length) { scan.finished = true; break; }
-      for (const m of messages) {
-        scan.posts++;
-        for (const x of media(m)) {
-          if (!x.width || !x.height) continue;
-          scan.images++;
-          for (const t of wanted) {
-            if (`${x.source ?? ""}${x.url}`.includes(t.attachmentId)) continue; // the dead file itself
-            const shape = Math.abs(Math.log((x.width / x.height) / (t.look.width / t.look.height)));
-            const sameSize = x.width === t.look.width && x.height === t.look.height;
-            if (shape > 0.03 && !sameSize) continue;
-            const diff = t.look.hash && x.hash ? difference(t.look.hash, x.hash) : null;
-            if (diff === null ? !sameSize : diff > 14) continue;
-            matched++;
-            t.near.push({ diff: diff === null ? null : +diff.toFixed(1), sameSize, sameHash: x.hash === t.look.hash, size: `${x.width}x${x.height}`, name: x.name, date: m.timestamp, by: m.author?.username, link: `https://discord.com/channels/${g.id}/${m.channel_id}/${m.id}`, url: x.url });
-          }
-        }
+const guild = process.env.FP_GUILD;
+for (const t of targets.filter((t) => t.look)) {
+  const [back, ahead] = windows.get(t.name);
+  const from = (BigInt(t.attachmentId) - BigInt(back) * DAY).toString();
+  let before = (BigInt(t.attachmentId) + BigInt(ahead) * DAY).toString();
+  // A preview that is almost one color matches everything, so then only the exact size counts.
+  const g = t.look.hash && grid(t.look.hash);
+  const spread = g ? Math.max(...g) - Math.min(...g) : 0;
+  const plain = spread < 90;
+  const scan = { tag: t.name, days: `${back} before to ${ahead} after`, spread, exactSizeOnly: plain, posts: 0, images: 0 };
+  scans.push(scan);
+  // Give each tag its share of the time that is left.
+  const until = Date.now() + (deadline - Date.now()) / (targets.filter((x) => x.look).length - scans.length + 1);
+  while (Date.now() < until) {
+    const q = new URLSearchParams({ has: "image", limit: "25", include_nsfw: "true", min_id: from, max_id: before });
+    const s = await api(`/guilds/${guild}/messages/search?${q}`);
+    if (s.status !== 200) { scan.stopped = `HTTP ${s.status}`; break; }
+    const messages = s.json.messages.flat();
+    scan.total ??= s.json.total_results;
+    if (!messages.length) { scan.finished = true; break; }
+    for (const m of messages) {
+      scan.posts++;
+      for (const x of media(m)) {
+        if (!x.width || !x.height) continue;
+        scan.images++;
+        if (`${x.source ?? ""}${x.url}`.includes(t.attachmentId)) continue; // the dead file itself
+        const shape = Math.abs(Math.log((x.width / x.height) / (t.look.width / t.look.height)));
+        const sameSize = x.width === t.look.width && x.height === t.look.height;
+        if (!sameSize && (plain || shape > 0.03)) continue;
+        const diff = t.look.hash && x.hash ? difference(t.look.hash, x.hash) : null;
+        if (!sameSize && (diff === null || diff > 14)) continue;
+        matched++;
+        t.near.push({ diff: diff === null ? null : +diff.toFixed(1), sameSize, sameHash: x.hash === t.look.hash, size: `${x.width}x${x.height}`, name: x.name, date: m.timestamp, by: m.author?.username, link: `https://discord.com/channels/${guild}/${m.channel_id}/${m.id}`, url: x.url });
       }
-      const oldest = messages.map((m) => BigInt(m.id)).reduce((a, b) => (a < b ? a : b)).toString();
-      scan.backTo = messages.map((m) => m.timestamp).sort()[0];
-      if (oldest === before) { scan.finished = true; break; }
-      before = oldest;
     }
+    const oldest = messages.map((m) => BigInt(m.id)).reduce((a, b) => (a < b ? a : b)).toString();
+    scan.backTo = messages.map((m) => m.timestamp).sort()[0];
+    if (oldest === before) { scan.finished = true; break; }
+    before = oldest;
   }
 }
 
 let n = 0;
 for (const t of targets) {
-  t.archive = await archive(t.path);
-  for (const a of t.archive.filter((a) => a.status === "200" && /^(image|video)\//.test(a.type))) {
-    const res = await fetch(`https://web.archive.org/web/${a.ts}id_/${a.original}`, { signal: AbortSignal.timeout(60_000) }).catch(() => null);
-    if (res?.ok) { a.savedAs = `${t.name}-archive-${++n}.${a.type.split("/")[1]}`; writeFileSync(join(out, a.savedAs), Buffer.from(await res.arrayBuffer())); }
-  }
   t.near.sort((a, b) => (a.diff ?? 99) - (b.diff ?? 99));
   t.matches = t.near.length;
   const seen = new Set();
