@@ -40,13 +40,13 @@ select 'index ' || indexdef from pg_indexes where schemaname = 'public'
   and not exists (select 1 from pg_depend d where d.objid = format('public.%I', tablename)::regclass and d.deptype = 'e') order by 1;
 S
 
-ro -f /tmp/fp.sql > /tmp/src.before
+ro -f /tmp/fp.sql | LC_ALL=C sort > /tmp/src.before
 pg_dump --schema=public --no-owner --no-privileges -Fc -f /tmp/copy.dump "$SRC_URL"
 rw -c 'drop schema public cascade' 2>/dev/null
 pg_restore --exit-on-error --single-transaction --no-owner --no-privileges -d "$DST_URL" /tmp/copy.dump
 rw -c 'analyze'
-ro -f /tmp/fp.sql > /tmp/src.after
-rw -f /tmp/fp.sql > /tmp/dst
+ro -f /tmp/fp.sql | LC_ALL=C sort > /tmp/src.after
+rw -f /tmp/fp.sql | LC_ALL=C sort > /tmp/dst
 grep -E '^(table|sequence) ' /tmp/dst | sed -E 's/^(table [^ ]+ [0-9]+ .{8}).*/\1/'
 echo "checked: $(grep -c '^table ' /tmp/dst) tables, $(grep -c '^sequence ' /tmp/dst) sequences, $(grep -c '^column ' /tmp/dst) columns, $(grep -c '^constraint ' /tmp/dst) constraints, $(grep -c '^index ' /tmp/dst) indexes"
 cmp -s /tmp/src.before /tmp/src.after || echo "NOTE: the source changed during the copy"
