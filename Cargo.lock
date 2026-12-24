@@ -3524,7 +3524,6 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
- "dotenvy",
  "indexmap",
  "interim",
  "poise",

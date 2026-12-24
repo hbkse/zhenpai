@@ -5,37 +5,19 @@ Community discord bot for people who #pretend-to-learn-to-code.
 Written in Rust ([serenity](https://github.com/serenity-rs/serenity) + [poise](https://github.com/serenity-rs/poise),
 [sqlx](https://github.com/launchbadge/sqlx) for Postgres) and hosted on [Railway](https://railway.app/).
 
-## Running locally
-
-Local dev uses the `zhenpai-test` bot and a local Postgres in Docker. It never touches prod.
-
-1. `cp .env.example .env` and fill in the zhenpai-test token from the
-   [Discord Developer Portal](https://discord.com/developers/applications), your `OWNER_ID`, and a `TESTING_GUILD_ID`
-   (slash commands register there on startup).
-2. Start Postgres: `docker compose up -d`
-3. Create or update the schema: `cargo run -- migrate`
-4. Run the bot: `cargo run`
-
-Reset the local database: `docker compose down -v`.
-
 ## Tests and checks
 
-```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test                 # DB tests use #[sqlx::test]; needs the local Postgres running
-```
-
-CI (`.github/workflows/ci.yaml`) runs the same checks on every PR and every push to `master`. It also
-runs the migrations on an empty database and checks that `.sqlx/` is up to date.
+CI (`.github/workflows/ci.yaml`) runs the formatter, linter and tests on every PR and every push to `master`. It also
+runs the migrations on an empty database and checks that `.sqlx/` is up to date. `CLAUDE.md` explains how to run the
+same checks in a Claude cloud session.
 
 ## Database migrations
 
 Migrations are plain SQL files in `migrations/`, named `<number>_<description>.sql`, applied in order by sqlx and
 recorded in the `_sqlx_migrations` table. They are compiled into the binary.
 
-- Add a change: create the next file, e.g. `migrations/0003_add_foo.sql`, run `cargo run -- migrate`, then
-  `cargo sqlx prepare -- --all-targets` if you changed any queries, and commit the `.sqlx/` changes.
+- Add a change: create the next file, e.g. `migrations/0003_add_foo.sql`, and update `.sqlx/` if you
+  changed any queries (see `CLAUDE.md`).
 - Never edit a migration that has already been merged. sqlx stores a checksum and refuses to start if one changes.
 - Keep migrations additive. Anything that drops or rewrites data needs a fresh backup first (see below).
 
@@ -66,6 +48,8 @@ Railway service settings (set in the dashboard or with the Railway API; they are
 | Watch paths | ignore `backup/**`, `**/*.md` |
 | Wait for CI | on |
 | Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `PORT=5757` |
+
+Slash commands register in the `TESTING_GUILD_ID` server at startup. `APEX_API_KEY` is only needed for `!map`.
 
 ## Error alerts
 

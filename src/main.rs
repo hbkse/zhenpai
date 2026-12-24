@@ -28,8 +28,6 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Local dev reads .env; on Railway the environment is injected.
-    let _ = dotenvy::dotenv();
     logbuf::init_tracing();
 
     let mode = std::env::args().nth(1);
