@@ -16,7 +16,7 @@ same checks in a Claude cloud session.
 Migrations are plain SQL files in `migrations/`, named `<number>_<description>.sql`, applied in order by sqlx and
 recorded in the `_sqlx_migrations` table. They are compiled into the binary.
 
-- Add a change: create the next file, e.g. `migrations/0003_add_foo.sql`, and update `.sqlx/` if you
+- Add a change: create the next file, e.g. `migrations/0004_add_foo.sql`, and update `.sqlx/` if you
   changed any queries (see `CLAUDE.md`).
 - Never edit a migration that has already been merged. sqlx stores a checksum and refuses to start if one changes.
 - Keep migrations additive. Anything that drops or rewrites data needs a fresh backup first (see below).
