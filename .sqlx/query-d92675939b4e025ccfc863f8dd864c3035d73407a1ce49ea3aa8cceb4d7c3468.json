@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE tags SET content = $2, user_id = $3, file_key = $4, file_name = $5, file_url = $6\n         WHERE tag = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Varchar",
+        "Int8",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d92675939b4e025ccfc863f8dd864c3035d73407a1ce49ea3aa8cceb4d7c3468"
+}

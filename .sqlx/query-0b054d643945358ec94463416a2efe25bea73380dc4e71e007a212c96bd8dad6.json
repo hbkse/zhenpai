@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, guild_id, user_id, tag, content FROM tags WHERE tag = $1",
+  "query": "SELECT id, user_id, tag AS name, content, file_key, file_name, file_url\n         FROM tags WHERE tag = $1",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "guild_id",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "tags",
-            "name": "guild_id"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "user_id",
         "type_info": "Int8",
         "origin": {
@@ -37,8 +26,8 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "tag",
+        "ordinal": 2,
+        "name": "name",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -48,13 +37,46 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "content",
         "type_info": "Varchar",
         "origin": {
           "Table": {
             "table": "tags",
             "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "file_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "file_key"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "file_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "file_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "file_url"
           }
         }
       }
@@ -69,8 +91,10 @@
       false,
       false,
       false,
-      false
+      true,
+      true,
+      true
     ]
   },
-  "hash": "58a10f0e27ea9040d6929a904a365d0a860d328fe0ef5de15de79b5915b1b93e"
+  "hash": "0b054d643945358ec94463416a2efe25bea73380dc4e71e007a212c96bd8dad6"
 }

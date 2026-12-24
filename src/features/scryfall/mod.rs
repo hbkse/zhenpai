@@ -18,6 +18,7 @@ use serenity::{
 };
 
 use crate::bot::{Command, Context, Data, Error};
+use crate::util::{escape, truncate};
 use api::{Api, Card};
 use session::{Action, Request, Session, Start, Step};
 
@@ -431,28 +432,6 @@ fn matching_sets<'a>(sets: &'a [api::Set], partial: &str) -> Vec<&'a api::Set> {
     matches.sort_by_key(|s| s.code != partial);
     matches.truncate(MAX_CHOICES);
     matches
-}
-
-/// Cut text to at most `max` characters.
-fn truncate(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let mut short: String = text.chars().take(max - 1).collect();
-    short.push('…');
-    short
-}
-
-/// Stop names like "_____" from being read as Markdown.
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if matches!(c, '\\' | '*' | '_' | '~' | '`' | '|' | '[' | ']') {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
 }
 
 #[cfg(test)]
