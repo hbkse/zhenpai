@@ -10,7 +10,6 @@ pub struct Config {
     /// bot). Global registration is manual via `!sync global`.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
-    pub tft_tools_base_url: Option<String>,
     pub commit_hash: String,
     pub port: u16,
 }
@@ -27,7 +26,6 @@ impl Config {
                 .transpose()
                 .context("TESTING_GUILD_ID must be an integer")?,
             apex_api_key: optional("APEX_API_KEY"),
-            tft_tools_base_url: optional("TFT_TOOLS_BASE_URL"),
             commit_hash: optional("COMMIT_HASH")
                 .or_else(|| optional("RAILWAY_GIT_COMMIT_SHA"))
                 .unwrap_or_else(|| "local".into()),

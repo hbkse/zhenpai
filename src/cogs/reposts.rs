@@ -3,9 +3,6 @@
 //! Port of cogs/reposts. Links to YouTube videos, Reddit posts and tweets are
 //! remembered per channel for 3 days, in memory only.
 
-// poise's generated parser calls `.into()` on String's `Infallible` parse
-// error, which rustc >= 1.100 reports as an unreachable call.
-
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -13,7 +10,7 @@ use indexmap::IndexMap;
 use poise::serenity_prelude as serenity;
 use regex::Regex;
 
-use crate::bot::{Command, Context, Data, Error};
+use crate::bot::{Command, Data, Error};
 
 const TTL: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 const CAPACITY: usize = 1000;
@@ -71,17 +68,6 @@ impl TtlCache {
         self.entries.entry(key).or_insert(now);
         true
     }
-
-    /// Python's `repr()` of the cache dict, e.g. `{'1:https://x.com/a/status/1': True}`.
-    fn python_repr(&mut self, now: Instant) -> String {
-        self.clear_expired(now);
-        let items: Vec<String> = self
-            .entries
-            .keys()
-            .map(|k| format!("'{k}': True"))
-            .collect();
-        format!("{{{}}}", items.join(", "))
-    }
 }
 
 /// All links in `content`, pattern by pattern, like the flattened re.findall results.
@@ -108,7 +94,7 @@ fn record_links(cache: &mut TtlCache, channel_id: u64, content: &str, now: Insta
 }
 
 pub fn commands() -> Vec<Command> {
-    vec![debug_cache()]
+    vec![]
 }
 
 pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
@@ -136,17 +122,6 @@ pub async fn on_event(
     if repost {
         message.react(ctx, '🤨').await?;
     }
-    Ok(())
-}
-
-#[poise::command(prefix_command, hide_in_help, discard_spare_arguments)]
-async fn debug_cache(ctx: Context<'_>) -> Result<(), Error> {
-    let text = {
-        let mut cache = CACHE.lock().unwrap();
-        let repr = cache.python_repr(Instant::now());
-        format!("size: {} Cache: {repr}", cache.entries.len())
-    };
-    ctx.say(text).await?;
     Ok(())
 }
 
@@ -206,18 +181,5 @@ mod tests {
         assert!(!cache.contains("c", now));
         // Python also returned False for re-setting an existing key when full.
         assert!(!cache.insert("a".into(), now));
-    }
-
-    #[test]
-    fn debug_repr_matches_python_dict() {
-        let mut cache = TtlCache::new(10, TTL);
-        let now = Instant::now();
-        assert_eq!(cache.python_repr(now), "{}");
-        cache.insert("1:https://x.com/a/status/1".into(), now);
-        cache.insert("2:https://youtu.be/b".into(), now);
-        assert_eq!(
-            cache.python_repr(now),
-            "{'1:https://x.com/a/status/1': True, '2:https://youtu.be/b': True}"
-        );
     }
 }

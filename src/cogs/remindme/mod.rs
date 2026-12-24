@@ -15,7 +15,7 @@ mod timeparse;
 
 use std::time::Duration;
 
-use chrono::{LocalResult, NaiveDateTime, Offset as _, TimeZone, Timelike, Utc};
+use chrono::{LocalResult, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::{Tz, US::Central};
 use poise::serenity_prelude as serenity;
 use sqlx::PgPool;
@@ -31,7 +31,7 @@ const REMINDER_LOOP: Duration = Duration::from_secs(60);
 const USER_TIMEZONE: Tz = Central;
 
 pub fn commands() -> Vec<Command> {
-    vec![testdateparse(), remind(), remindme(), remindus()]
+    vec![remind(), remindme(), remindus()]
 }
 
 pub async fn on_event(
@@ -81,39 +81,6 @@ fn localize(local: NaiveDateTime) -> chrono::DateTime<Utc> {
             Utc.from_utc_datetime(&(local + standard_offset))
         }
     }
-}
-
-/// Python's str() of a datetime: microseconds only when non-zero.
-fn py_datetime(naive: NaiveDateTime, offset: Option<chrono::FixedOffset>) -> String {
-    let mut s = if naive.nanosecond() / 1000 != 0 {
-        naive.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
-    } else {
-        naive.format("%Y-%m-%d %H:%M:%S").to_string()
-    };
-    if let Some(off) = offset {
-        s.push_str(&off.to_string());
-    }
-    s
-}
-
-/// Test date parsing.
-#[poise::command(prefix_command, aliases("tdp"), hide_in_help)]
-async fn testdateparse(ctx: Context<'_>, #[rest] time: String) -> Result<(), Error> {
-    let now = Utc::now();
-    let parsed = convert_time(time.trim(), now)
-        .map(|t| py_datetime(t, None))
-        .unwrap_or_else(|| "None".into());
-    let central = now.with_timezone(&USER_TIMEZONE);
-    let utc_str = py_datetime(
-        now.naive_utc(),
-        Some(chrono::FixedOffset::east_opt(0).unwrap()),
-    );
-    let central_str = py_datetime(central.naive_local(), Some(central.offset().fix()));
-    ctx.say(format!(
-        "parsed time: {parsed}   utc now: {utc_str}    central now: {central_str}"
-    ))
-    .await?;
-    Ok(())
 }
 
 /// Command alias for remindme and remindus
@@ -448,22 +415,6 @@ mod tests {
                 content: "eat In This Chat".into(),
                 reminder_type: ReminderType::Mention,
             }
-        );
-    }
-
-    #[test]
-    fn python_datetime_formatting() {
-        assert_eq!(
-            py_datetime(naive(2026, 1, 2, 3, 4, 5), None),
-            "2026-01-02 03:04:05"
-        );
-        let with_micros = naive(2026, 1, 2, 3, 4, 5).with_nanosecond(120_000).unwrap();
-        assert_eq!(
-            py_datetime(
-                with_micros,
-                Some(chrono::FixedOffset::west_opt(6 * 3600).unwrap())
-            ),
-            "2026-01-02 03:04:05.000120-06:00"
         );
     }
 

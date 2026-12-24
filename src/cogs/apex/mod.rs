@@ -1,19 +1,14 @@
 //! Commands for Apex Legends (port of cogs/apex/).
 
-mod embeds;
-mod players;
-
-use poise::CreateReply;
 use poise::serenity_prelude as serenity;
 use serde_json::Value;
 
 use crate::bot::{Command, Context, Data, Error};
-use players::{DEFAULT_PLAYERS, Fetch, PlayerInfo};
 
 const API_URL: &str = "https://api.mozambiquehe.re/maprotation?version=2";
 
 pub fn commands() -> Vec<Command> {
-    vec![map(), split(), playing()]
+    vec![map()]
 }
 
 pub async fn on_event(
@@ -98,69 +93,6 @@ fn map_message(data: &Value, now: i64) -> String {
         "Current ranked map is **{current_map}** for **{hours} hours {minutes} minutes**. \
          Next map is **{next_map}**."
     )
-}
-
-/// Get the countdown to the next Apex Legends season/split
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn split(ctx: Context<'_>) -> Result<(), Error> {
-    ctx.say("Couldn't find a programatic way to do this")
-        .await?;
-    Ok(())
-}
-
-/// Check which players are currently in game
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn playing(ctx: Context<'_>) -> Result<(), Error> {
-    let Some(api_key) = ctx.data().config.apex_api_key.clone() else {
-        ctx.say("APEX_API_KEY is not configured.").await?;
-        return Ok(());
-    };
-
-    let total = DEFAULT_PLAYERS.len();
-    let mut in_game: Vec<PlayerInfo> = Vec::new();
-    let mut online: Vec<PlayerInfo> = Vec::new();
-
-    let message = ctx
-        .send(CreateReply::default().embed(embeds::progress_embed(0, total)))
-        .await?;
-
-    for (i, uid) in DEFAULT_PLAYERS.iter().enumerate() {
-        tracing::debug!("Fetching data for player UID {uid} ({}/{total})", i + 1);
-        match players::fetch_player_data(&ctx.data().http, &api_key, uid).await {
-            Fetch::NotFound => tracing::warn!("No data returned for player UID {uid}"),
-            Fetch::Error(msg) => tracing::warn!("API error for player UID {uid}: {msg}"),
-            Fetch::Data(data) if players::is_unusable(&data) => {
-                tracing::warn!("API error for player UID {uid}")
-            }
-            Fetch::Data(data) => {
-                let info = players::parse_player_info(&data, uid);
-                match info.status.as_str() {
-                    "in_game" => in_game.push(info),
-                    "online" | "invite" => online.push(info),
-                    _ => {}
-                }
-            }
-        }
-        // Progress counts every processed player, whatever happened to it.
-        // If the edit fails (message deleted, missing perms) carry on silently.
-        let _ = message
-            .edit(
-                ctx,
-                CreateReply::default().embed(embeds::progress_embed(i + 1, total)),
-            )
-            .await;
-    }
-
-    if let Err(e) = message
-        .edit(
-            ctx,
-            CreateReply::default().embed(embeds::playing_embed(&in_game, &online)),
-        )
-        .await
-    {
-        tracing::error!("Error creating/sending embed: {e}");
-    }
-    Ok(())
 }
 
 #[cfg(test)]

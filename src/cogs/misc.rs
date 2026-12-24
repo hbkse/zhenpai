@@ -13,14 +13,10 @@ use crate::util::ArgsError;
 pub fn commands() -> Vec<Command> {
     vec![
         ping(),
-        echo(),
-        asaman(),
         timeout(),
         deletelast(),
         nuke(),
         roll(),
-        vietnam(),
-        india(),
         japan(),
         pfp(),
         ben(),
@@ -63,49 +59,6 @@ fn invoking_message<'a>(ctx: Context<'a>) -> Option<&'a Message> {
 async fn ping(ctx: Context<'_>) -> Result<(), Error> {
     ctx.say("pong").await?;
     Ok(())
-}
-
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn echo(ctx: Context<'_>, content: String) -> Result<(), Error> {
-    ctx.say(content).await?;
-    Ok(())
-}
-
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn asaman(ctx: Context<'_>, remove: Option<i64>) -> Result<(), Error> {
-    let remove = remove.unwrap_or(0);
-    let Some(msg) = invoking_message(ctx) else {
-        return Ok(());
-    };
-
-    let prev_content = if let Some(replied) = &msg.referenced_message {
-        replied.content.clone()
-    } else {
-        let before = ctx
-            .channel_id()
-            .messages(ctx, GetMessages::new().before(msg.id).limit(1))
-            .await?;
-        match before.into_iter().next() {
-            Some(m) => m.content,
-            None => return Ok(()),
-        }
-    };
-
-    let words: Vec<&str> = prev_content.split(' ').collect();
-    let content = py_slice_from(&words, remove).join(" ");
-    ctx.say(format!("why are you, as a man, {content}")).await?;
-    Ok(())
-}
-
-/// Python `list[start:]` semantics, including negative starts.
-fn py_slice_from<T>(items: &[T], start: i64) -> &[T] {
-    let len = items.len() as i64;
-    let idx = if start < 0 {
-        (len + start).max(0)
-    } else {
-        start.min(len)
-    };
-    &items[idx as usize..]
 }
 
 /// Time yourself out. For your own good.
@@ -455,22 +408,6 @@ async fn display_name(ctx: Context<'_>) -> String {
     }
 }
 
-/// Get the current time in Vietnam
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn vietnam(ctx: Context<'_>) -> Result<(), Error> {
-    ctx.say(timezone_time(chrono_tz::Asia::Ho_Chi_Minh, "Vietnam"))
-        .await?;
-    Ok(())
-}
-
-/// Get the current time in India
-#[poise::command(discard_spare_arguments, prefix_command)]
-async fn india(ctx: Context<'_>) -> Result<(), Error> {
-    ctx.say(timezone_time(chrono_tz::Asia::Kolkata, "India"))
-        .await?;
-    Ok(())
-}
-
 /// Get the current time in Japan
 #[poise::command(discard_spare_arguments, prefix_command)]
 async fn japan(ctx: Context<'_>) -> Result<(), Error> {
@@ -700,16 +637,6 @@ fn http_status(e: &serenity::Error) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn slice_matches_python() {
-        let w = ["a", "b", "c"];
-        assert_eq!(py_slice_from(&w, 0), &["a", "b", "c"]);
-        assert_eq!(py_slice_from(&w, 1), &["b", "c"]);
-        assert_eq!(py_slice_from(&w, 5), &[] as &[&str]);
-        assert_eq!(py_slice_from(&w, -1), &["c"]);
-        assert_eq!(py_slice_from(&w, -10), &["a", "b", "c"]);
-    }
 
     #[test]
     fn buy_the_dip() {

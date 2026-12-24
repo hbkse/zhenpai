@@ -65,7 +65,7 @@ Railway service settings (set in the dashboard or with the Railway API; they are
 | Restart policy | On failure |
 | Watch paths | ignore `backup/**`, `**/*.md` |
 | Wait for CI | on |
-| Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `TFT_TOOLS_BASE_URL`, `PORT=5757` |
+| Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `PORT=5757` |
 
 ## Backups
 

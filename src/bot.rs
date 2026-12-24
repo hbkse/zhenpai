@@ -89,7 +89,7 @@ async fn event_handler(
     let ctx = framework.serenity_context;
     let data = framework.user_data;
 
-    // Background loops (reminders, draft scheduling, ...) start once, on the
+    // Background loops (reminders, auto-delete channels, ...) start once, on the
     // first Ready. Reconnects fire Ready again; don't start duplicates.
     if let serenity::FullEvent::Ready { .. } = event
         && !BACKGROUND_STARTED.swap(true, Ordering::SeqCst)

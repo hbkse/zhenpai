@@ -13,15 +13,12 @@ use crate::bot::{Command, Data};
 
 pub mod admin;
 pub mod apex;
-pub mod draft_scheduling;
 pub mod misc;
 pub mod remindme;
 pub mod reposts;
-pub mod riot;
 pub mod saturday;
 pub mod tags;
 pub mod ten_minute_channel;
-pub mod users;
 pub mod voice_logging;
 pub mod wow;
 
@@ -29,15 +26,12 @@ pub fn commands() -> Vec<Command> {
     let mut all = Vec::new();
     all.extend(admin::commands());
     all.extend(apex::commands());
-    all.extend(draft_scheduling::commands());
     all.extend(misc::commands());
     all.extend(remindme::commands());
     all.extend(reposts::commands());
-    all.extend(riot::commands());
     all.extend(saturday::commands());
     all.extend(tags::commands());
     all.extend(ten_minute_channel::commands());
-    all.extend(users::commands());
     all.extend(voice_logging::commands());
     all.extend(wow::commands());
     all
@@ -54,15 +48,12 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
     dispatch!(
         admin,
         apex,
-        draft_scheduling,
         misc,
         remindme,
         reposts,
-        riot,
         saturday,
         tags,
         ten_minute_channel,
-        users,
         voice_logging,
         wow
     );
@@ -71,15 +62,12 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
 pub async fn start_background_tasks(ctx: &serenity::Context, data: &Data) {
     admin::start(ctx, data).await;
     apex::start(ctx, data).await;
-    draft_scheduling::start(ctx, data).await;
     misc::start(ctx, data).await;
     remindme::start(ctx, data).await;
     reposts::start(ctx, data).await;
-    riot::start(ctx, data).await;
     saturday::start(ctx, data).await;
     tags::start(ctx, data).await;
     ten_minute_channel::start(ctx, data).await;
-    users::start(ctx, data).await;
     voice_logging::start(ctx, data).await;
     wow::start(ctx, data).await;
 }
