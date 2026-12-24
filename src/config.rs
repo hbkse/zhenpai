@@ -9,8 +9,10 @@ pub struct Config {
     /// `!sync 0 true` copies them to a guild until the next start.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
-    /// Signs `/ask` in to the owner's Claude plan. Made with `claude setup-token`.
+    /// Signs `/claude` in to the owner's Claude plan. Made with `claude setup-token`.
     pub claude_token: Option<String>,
+    /// The owner's other Discord accounts, which may use `/claude` too.
+    pub claude_user_ids: Vec<u64>,
     /// Where copies of tagged files are kept. Without it, tags only store links.
     pub tag_bucket: Option<TagBucket>,
     pub commit_hash: String,
@@ -57,6 +59,8 @@ impl Config {
             // Terminals wrap the token, so a copied one can have line breaks in it.
             claude_token: optional("CLAUDE_CODE_OAUTH_TOKEN")
                 .map(|t| t.split_whitespace().collect()),
+            claude_user_ids: ids(&optional("CLAUDE_USER_IDS").unwrap_or_default())
+                .context("CLAUDE_USER_IDS must be Discord user ids separated by commas")?,
             tag_bucket: TagBucket::from_env()?,
             commit_hash: optional("COMMIT_HASH")
                 .or_else(|| optional("RAILWAY_GIT_COMMIT_SHA"))
@@ -85,10 +89,30 @@ pub fn database_url() -> Result<String> {
     ))
 }
 
+fn ids(list: &str) -> Result<Vec<u64>> {
+    list.split([',', ' ', '\n'])
+        .filter(|id| !id.is_empty())
+        .map(|id| Ok(id.trim().parse()?))
+        .collect()
+}
+
 fn optional(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
 fn required(name: &str) -> Result<String> {
     optional(name).with_context(|| format!("missing required environment variable {name}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_list_of_ids() {
+        assert_eq!(ids("").unwrap(), Vec::<u64>::new());
+        assert_eq!(ids("12").unwrap(), [12]);
+        assert_eq!(ids("12, 34,56\n").unwrap(), [12, 34, 56]);
+        assert!(ids("12,george").is_err());
+    }
 }

@@ -1,8 +1,8 @@
-//! /ask: the bot's owner asks Claude a question.
+//! /claude: ask Claude a question.
 //!
 //! Each question is one run of Claude Code (`claude -p`), signed in to the owner's own Claude
-//! plan with CLAUDE_CODE_OAUTH_TOKEN. That is only allowed for the plan's owner, so this must
-//! stay `owners_only`. To let anyone else ask, switch to a Claude API key first.
+//! plan with CLAUDE_CODE_OAUTH_TOKEN. That is only allowed for the plan's owner, so only
+//! their own Discord accounts can ask. To let anyone else ask, switch to a Claude API key first.
 
 use std::process::Stdio;
 use std::time::Duration;
@@ -35,7 +35,7 @@ Be brief unless the question asks for detail. Discord shows bold, italics, lists
 quotes, links and code blocks, but not tables, images or LaTeX.";
 
 pub fn commands() -> Vec<Command> {
-    vec![ask()]
+    vec![claude()]
 }
 
 pub async fn on_event(
@@ -51,18 +51,24 @@ pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
 /// Ask Claude a question (only for the bot's owner)
 #[poise::command(
     slash_command,
-    owners_only,
     install_context = "Guild|User",
     interaction_context = "Guild|BotDm|PrivateChannel"
 )]
-async fn ask(
+async fn claude(
     ctx: Context<'_>,
     #[description = "What to ask. Claude can search the web, but can't see this channel"]
     question: String,
     #[description = "Show the answer only to you"] private: Option<bool>,
 ) -> Result<(), Error> {
     let private = private.unwrap_or(false);
-    let Some(token) = &ctx.data().config.claude_token else {
+    let config = &ctx.data().config;
+    if !may_ask(config.owner_id, &config.claude_user_ids, ctx.author().id) {
+        let text = "Only the bot's owner can use this command.";
+        ctx.send(poise::CreateReply::default().content(text).ephemeral(true))
+            .await?;
+        return Ok(());
+    }
+    let Some(token) = &config.claude_token else {
         let text = "I have no Claude token yet. Run `claude setup-token` on your computer and \
                     save the result in Railway as `CLAUDE_CODE_OAUTH_TOKEN`.";
         ctx.send(poise::CreateReply::default().content(text).ephemeral(true))
@@ -78,7 +84,7 @@ async fn ask(
     let reply = match ask_claude("claude", token, &question).await {
         Ok(answer) => answer_message(&question, &answer),
         Err(problem) => {
-            tracing::warn!("/ask failed: {problem}");
+            tracing::warn!("/claude failed: {problem}");
             let text = format!("Claude didn't answer: {}", truncate(&problem, 1500));
             poise::CreateReply::default().content(text)
         }
@@ -87,6 +93,11 @@ async fn ask(
     Ok(())
 }
 
+fn may_ask(owner_id: u64, other_accounts: &[u64], user: serenity::UserId) -> bool {
+    user.get() == owner_id || other_accounts.contains(&user.get())
+}
+
+/// The question and the answer, which goes in a file too if it doesn't fit in the message.
 fn answer_message(question: &str, answer: &str) -> poise::CreateReply {
     let reply = poise::CreateReply::default().embed(answer_embed(question, answer));
     match answer_file(answer) {
@@ -235,7 +246,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_owner_can_ask() {
-        assert!(ask().owners_only);
+    fn only_the_owners_accounts_can_ask() {
+        let may_ask = |user| may_ask(1, &[2, 3], serenity::UserId::new(user));
+        assert!(may_ask(1) && may_ask(3));
+        assert!(!may_ask(4));
     }
 }

@@ -17,7 +17,7 @@ COPY .sqlx .sqlx
 ENV SQLX_OFFLINE=true
 RUN touch src/main.rs && cargo build --release --locked
 
-# Claude Code, which /ask runs. This is the binary from Anthropic's npm package. To update it,
+# Claude Code, which /claude runs. This is the binary from Anthropic's npm package. To update it,
 # change the version and the checksum (sha256sum of the .tgz).
 FROM rust:1.100-bookworm AS claude
 ARG CLAUDE_VERSION=2.1.358

@@ -42,6 +42,7 @@ export default defineRailway(() => {
     env: {
       APEX_API_KEY: preserve(),
       CLAUDE_CODE_OAUTH_TOKEN: preserve(),
+      CLAUDE_USER_IDS: preserve(),
       DATABASE_URL: database.env.DATABASE_URL,
       DISCORD_BOT_TOKEN: preserve(),
       OWNER_ID: preserve(),
