@@ -6,7 +6,6 @@
 //
 // preserve() means "keep whatever value Railway holds". Every secret uses it, so
 // no secret value belongs in this file.
-import { readFileSync } from "node:fs";
 import { bucket, defineRailway, github, image, postgres, preserve, project, service, volume } from "railway/iac";
 
 const REPO = "hbkse/zhenpai";
@@ -14,8 +13,13 @@ const REGION = "us-west2";
 
 export default defineRailway(() => {
   // --- Database -------------------------------------------------------------
-  // The prod data lives in this volume. Never apply a plan that deletes or
-  // replaces it or the Postgres service.
+  // The prod database: Postgres 18, only reachable on Railway's private network.
+  // Its data lives in the volume that postgres() creates. Never apply a plan that
+  // deletes or replaces either of them.
+  const database = postgres("database", { region: REGION });
+
+  // The old Postgres 15 database, replaced on 24 December 2026. Nothing uses it.
+  // It is kept as a way back until George says to delete it.
   const postgresData = volume("Postgres data", {
     region: REGION,
     sizeMB: 5000,
@@ -50,22 +54,6 @@ export default defineRailway(() => {
     },
   });
 
-  // The Postgres 18 database that replaces it.
-  const database = postgres("database", { region: REGION });
-
-  // Temporary: copies the old database into the new one and compares them.
-  const dbCopy = service("db-copy", {
-    source: image("postgres:18"),
-    start: `/bin/bash -c 'echo "$COPY_SCRIPT" | base64 -d > /tmp/copy.sh && exec bash /tmp/copy.sh'`,
-    replicas: { [REGION]: 1 },
-    deploy: { restartPolicyType: "NEVER" },
-    env: {
-      COPY_SCRIPT: readFileSync(new URL("./copy.sh", import.meta.url)).toString("base64"),
-      SRC_URL: "${{Postgres.DATABASE_PRIVATE_URL}}",
-      DST_URL: database.env.DATABASE_URL,
-    },
-  });
-
   // --- Bot ------------------------------------------------------------------
   const zhenpai = service("zhenpai", {
     // checkSuites is the dashboard's "Wait for CI". It is off: the repo has no CI.
@@ -84,7 +72,7 @@ export default defineRailway(() => {
     networking: { serviceDomains: { "zhenpai-production.up.railway.app": { port: 5757 } } },
     env: {
       APEX_API_KEY: preserve(),
-      DATABASE_URL: "${{Postgres.DATABASE_URL}}",
+      DATABASE_URL: database.env.DATABASE_URL,
       DISCORD_BOT_TOKEN: preserve(),
       OWNER_ID: preserve(),
       PORT: preserve(),
@@ -105,7 +93,7 @@ export default defineRailway(() => {
     env: {
       AWS_ACCESS_KEY_ID: "${{zhenpai-backups.ACCESS_KEY_ID}}",
       AWS_SECRET_ACCESS_KEY: "${{zhenpai-backups.SECRET_ACCESS_KEY}}",
-      DATABASE_URL: "${{Postgres.DATABASE_URL}}",
+      DATABASE_URL: database.env.DATABASE_URL,
       MIN_KEEP: preserve(),
       RETENTION_DAYS: preserve(),
       S3_BUCKET: "${{zhenpai-backups.BUCKET}}",
@@ -117,6 +105,6 @@ export default defineRailway(() => {
   return project("zhenpai", {
     id: "51e9946b-e9fd-4427-80b9-205092a03f12",
     variables: { managed: true },
-    resources: [database, dbCopy, oldPostgres, postgresData, zhenpai, pgBackup, backups],
+    resources: [database, zhenpai, pgBackup, backups, oldPostgres, postgresData],
   });
 });

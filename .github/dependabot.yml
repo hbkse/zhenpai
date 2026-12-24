@@ -15,3 +15,7 @@ updates:
     directory: /backup
     schedule:
       interval: monthly
+    ignore:
+      # Keep the backup tools on the same major version as the database.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
