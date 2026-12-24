@@ -41,8 +41,8 @@ clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!
 
 ## Railway setup
 
-`.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`,
-the backup bucket and the old Postgres 15 database (`Postgres`), which nothing uses any more.
+`.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`
+and the backup bucket.
 Secrets are written as `preserve()`, which keeps the value stored in Railway.
 
 Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
