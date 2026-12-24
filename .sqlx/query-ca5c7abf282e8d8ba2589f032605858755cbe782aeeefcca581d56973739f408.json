@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO activity_voice_sessions\n             (guild_id, channel_id, user_id, started_at, ended_at, ongoing,\n              started_exact, ended_exact, source)\n         SELECT $1, v.channel_id, v.user_id, v.started_at,\n             LEAST(v.ended_at, a.tracking_since), false,\n             true, v.ended_at <= a.tracking_since, 'voice_log'\n         FROM UNNEST($2::bigint[], $3::bigint[], $4::timestamptz[], $5::timestamptz[])\n             AS v (channel_id, user_id, started_at, ended_at)\n         JOIN activity_servers a ON a.guild_id = $1 AND v.started_at < a.tracking_since\n         WHERE NOT EXISTS (\n             SELECT FROM activity_opt_outs o\n             WHERE o.user_id = v.user_id\n                 AND (o.opted_in_at IS NULL OR v.started_at < o.opted_in_at)\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca5c7abf282e8d8ba2589f032605858755cbe782aeeefcca581d56973739f408"
+}

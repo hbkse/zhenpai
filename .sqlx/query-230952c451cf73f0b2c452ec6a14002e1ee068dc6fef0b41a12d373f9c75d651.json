@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_servers SET chat_history_done_at = $2\n         WHERE guild_id = $1 AND chat_history_done_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "230952c451cf73f0b2c452ec6a14002e1ee068dc6fef0b41a12d373f9c75d651"
+}

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT oldest_id, newest_id, reached_start FROM activity_channel_history\n         WHERE channel_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "oldest_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activity_channel_history",
+            "name": "oldest_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "newest_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "activity_channel_history",
+            "name": "newest_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "reached_start",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "activity_channel_history",
+            "name": "reached_start"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3947e775601592a88fef5091b78930de3b410f02e192a7c902fcd6021d4a259f"
+}

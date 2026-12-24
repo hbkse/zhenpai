@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_servers\n         SET voice_history_done_at = $2, voice_history_from = LEAST($3, tracking_since)\n         WHERE guild_id = $1 AND voice_history_done_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "39b9b7a120d8714077f12116491d955704fd7e31abeb90da46790f6df265eb43"
+}

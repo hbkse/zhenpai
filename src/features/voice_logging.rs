@@ -63,7 +63,8 @@ pub async fn on_event(
 }
 
 /// What happened between the two voice states, as (title, description, color).
-fn describe_change(
+/// `activity::history` reads the descriptions back.
+pub(super) fn describe_change(
     member_id: serenity::UserId,
     before: Option<serenity::ChannelId>,
     after: Option<serenity::ChannelId>,

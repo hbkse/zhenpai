@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO activity_opt_outs (user_id, opted_out_at) VALUES ($1, $2)\n         ON CONFLICT (user_id) DO UPDATE SET opted_out_at = $2, opted_in_at = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4c252ed0050aea7ef2a7188d4cea09d70e0499902eff410fad078bb0e42cd81f"
+}

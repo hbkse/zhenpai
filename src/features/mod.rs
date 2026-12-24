@@ -12,6 +12,7 @@ use poise::serenity_prelude as serenity;
 use crate::bot::{Command, Data};
 use crate::util::boxed_http_status;
 
+pub mod activity;
 pub mod admin;
 pub mod apex;
 pub mod misc;
@@ -26,6 +27,7 @@ pub mod wow;
 
 pub fn commands() -> Vec<Command> {
     let mut all = Vec::new();
+    all.extend(activity::commands());
     all.extend(admin::commands());
     all.extend(apex::commands());
     all.extend(misc::commands());
@@ -56,6 +58,7 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
         )*};
     }
     dispatch!(
+        activity,
         admin,
         apex,
         misc,
@@ -71,6 +74,7 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
 }
 
 pub async fn start_background_tasks(ctx: &serenity::Context, data: &Data) {
+    activity::start(ctx, data).await;
     admin::start(ctx, data).await;
     apex::start(ctx, data).await;
     misc::start(ctx, data).await;

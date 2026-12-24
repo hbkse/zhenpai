@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_opt_outs SET opted_in_at = $2\n         WHERE user_id = $1 AND opted_in_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e62da421562284c37714052b4a858588e3ecb780c65efaeebedc2b1e6fe01bd9"
+}

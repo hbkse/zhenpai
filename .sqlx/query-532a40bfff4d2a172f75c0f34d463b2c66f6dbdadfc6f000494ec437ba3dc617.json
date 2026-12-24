@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_voice_sessions s\n             SET ended_at = GREATEST(ended_at, $4),\n                 ongoing = EXISTS (\n                     SELECT FROM UNNEST($2::bigint[], $3::bigint[]) AS v (user_id, channel_id)\n                     WHERE v.user_id = s.user_id AND v.channel_id = s.channel_id\n                 )\n             WHERE ongoing AND guild_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "532a40bfff4d2a172f75c0f34d463b2c66f6dbdadfc6f000494ec437ba3dc617"
+}

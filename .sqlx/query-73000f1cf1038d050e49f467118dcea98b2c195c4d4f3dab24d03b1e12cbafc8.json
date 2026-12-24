@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO activity_servers (guild_id, tracking_since) VALUES ($1, $2)\n         ON CONFLICT (guild_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73000f1cf1038d050e49f467118dcea98b2c195c4d4f3dab24d03b1e12cbafc8"
+}

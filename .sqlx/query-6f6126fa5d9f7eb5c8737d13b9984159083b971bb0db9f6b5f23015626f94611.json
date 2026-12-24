@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO activity_voice_sessions\n             (guild_id, channel_id, user_id, started_at, ended_at, ongoing,\n              started_exact, ended_exact, source)\n         SELECT $1, v.channel_id, v.user_id, $4, $4, true, $5, false, 'live'\n         FROM UNNEST($2::bigint[], $3::bigint[]) AS v (user_id, channel_id)\n         WHERE NOT EXISTS (\n             SELECT FROM activity_opt_outs o\n             WHERE o.user_id = v.user_id AND (o.opted_in_at IS NULL OR $4 < o.opted_in_at)\n         )\n         ON CONFLICT (guild_id, user_id) WHERE ongoing DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f6126fa5d9f7eb5c8737d13b9984159083b971bb0db9f6b5f23015626f94611"
+}

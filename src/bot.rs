@@ -76,6 +76,7 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
 
     let mut client = serenity::ClientBuilder::new(&config.discord_bot_token, intents)
         .framework(framework)
+        .event_handler(features::activity::ConnectionWatcher)
         .await?;
     client.start().await?;
     Ok(())

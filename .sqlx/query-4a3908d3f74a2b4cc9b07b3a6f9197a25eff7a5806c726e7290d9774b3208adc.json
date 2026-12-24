@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE activity_voice_sessions\n         SET ongoing = false, ended_exact = true, ended_at = GREATEST(ended_at, $4)\n         WHERE ongoing AND guild_id = $1 AND user_id = $2\n             AND channel_id IS DISTINCT FROM $3::bigint",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4a3908d3f74a2b4cc9b07b3a6f9197a25eff7a5806c726e7290d9774b3208adc"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO activity_messages\n             (message_id, guild_id, channel_id, thread_id, user_id, sent_at)\n         SELECT p.message_id, $1, $2, $3, p.user_id, p.sent_at\n         FROM UNNEST($4::bigint[], $5::bigint[], $6::timestamptz[])\n             AS p (message_id, user_id, sent_at)\n         WHERE NOT EXISTS (\n             SELECT FROM activity_opt_outs o\n             WHERE o.user_id = p.user_id\n                 AND (o.opted_in_at IS NULL OR p.sent_at < o.opted_in_at)\n         )\n         ON CONFLICT (message_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9ab22f14e256ed113444bf4d57810210e17b420b47065148d842726e5cb191e3"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT log_channel_id FROM voice_log_config WHERE guild_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "log_channel_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "voice_log_config",
+            "name": "log_channel_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e4b4a345b2cf43c82e864f9dbf89512fcfa3acb792cb944b8725d9663caed229"
+}
