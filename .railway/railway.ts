@@ -18,6 +18,11 @@ export default defineRailway(() => {
   // deletes or replaces either of them.
   const database = postgres("database", { region: REGION });
 
+  // --- Tag files ------------------------------------------------------------
+  // The bot's copies of tag pictures. For some of them there is no other copy, so
+  // never apply a plan that deletes or replaces this bucket.
+  const tagFiles = bucket("zhenpai-tags", { region: "sjc" });
+
   // --- Bot ------------------------------------------------------------------
   const zhenpai = service("zhenpai", {
     // checkSuites is the dashboard's "Wait for CI". It is off: the repo has no CI.
@@ -40,6 +45,11 @@ export default defineRailway(() => {
       DISCORD_BOT_TOKEN: preserve(),
       OWNER_ID: preserve(),
       PORT: preserve(),
+      TAG_BUCKET: "${{zhenpai-tags.BUCKET}}",
+      TAG_BUCKET_ACCESS_KEY_ID: "${{zhenpai-tags.ACCESS_KEY_ID}}",
+      TAG_BUCKET_ENDPOINT: "${{zhenpai-tags.ENDPOINT}}",
+      TAG_BUCKET_REGION: "${{zhenpai-tags.REGION}}",
+      TAG_BUCKET_SECRET_KEY: "${{zhenpai-tags.SECRET_ACCESS_KEY}}",
       TESTING_GUILD_ID: preserve(),
     },
   });
@@ -69,6 +79,6 @@ export default defineRailway(() => {
   return project("zhenpai", {
     id: "51e9946b-e9fd-4427-80b9-205092a03f12",
     variables: { managed: true },
-    resources: [database, zhenpai, pgBackup, backups],
+    resources: [database, zhenpai, tagFiles, pgBackup, backups],
   });
 });

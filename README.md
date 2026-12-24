@@ -41,8 +41,8 @@ clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!
 
 ## Railway setup
 
-`.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`
-and the backup bucket.
+`.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`,
+the backup bucket and the bucket for tag files (`zhenpai-tags`).
 Secrets are written as `preserve()`, which keeps the value stored in Railway.
 
 Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
@@ -54,7 +54,7 @@ npx @railway/cli config plan --project 51e9946b-e9fd-4427-80b9-205092a03f12 --en
 ```
 
 Read the plan before running the same command with `apply` in place of `plan`. Never apply a plan that deletes or
-replaces a database, a volume or the bucket. If someone changes a setting in the dashboard, the next plan shows it as a
+replaces a database, a volume or a bucket. If someone changes a setting in the dashboard, the next plan shows it as a
 difference: copy it into the file, or the next apply undoes it.
 
 ## Error alerts
