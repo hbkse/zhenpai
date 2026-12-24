@@ -69,6 +69,7 @@ export default defineRailway(() => {
     healthcheckTimeout: 120,
     replicas: { [REGION]: 1 },
     deploy: { preDeployTimeoutSeconds: 300 },
+    networking: { serviceDomains: { "zhenpai-production.up.railway.app": { port: 5757 } } },
     volumeMounts: { "/opt/app/data": botVolume },
     env: {
       APEX_API_KEY: preserve(),
@@ -100,6 +101,7 @@ export default defineRailway(() => {
   });
 
   // --- Backups --------------------------------------------------------------
+  // pg-backup has no cronSchedule, so it only runs when it is deployed.
   const backups = bucket("zhenpai-backups", { region: "sjc" });
 
   const pgBackup = service("pg-backup", {
@@ -121,7 +123,7 @@ export default defineRailway(() => {
   });
 
   // --- Old MySQL database ---------------------------------------------------
-  // Nothing in the Rust bot uses it.
+  // Stopped, and nothing in the Rust bot uses it. Its volume still holds data.
   const oldMysql = mysql("MySQL", { region: REGION, volume: VOLUME });
   oldMysql.deploy = {
     multiRegionConfig: { [REGION]: { numReplicas: 1 } },
@@ -129,8 +131,8 @@ export default defineRailway(() => {
       "docker-entrypoint.sh mysqld --innodb-use-native-aio=0 --disable-log-bin --performance_schema=0 --innodb-buffer-pool-size=1G",
   };
   oldMysql.networking = { privateNetworkEndpoint: "mysql-3b0a9355" };
-  // Railway has no image on record for this service. mysql() would fill in
-  // mysql:9, and applying that could change the version under the existing data.
+  // It ran mysql:8.3. mysql() would fill in mysql:9 instead, and applying that
+  // would put a new major version on the existing data, so leave the image out.
   delete oldMysql.source;
 
   return project("zhenpai", {

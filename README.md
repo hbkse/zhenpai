@@ -28,7 +28,7 @@ prod. Its comments mention files that no longer exist, but fixing them would cha
 
 Merging to `master` is a prod deploy:
 
-1. GitHub Actions CI runs. Railway's "Wait for CI" setting holds the deploy until CI passes.
+1. GitHub Actions CI runs. Railway's "Wait for CI" setting is off, so the deploy doesn't wait for it.
 2. Railway builds the `Dockerfile`.
 3. The pre-deploy command `zhenpai migrate` applies pending migrations. If it fails, the deploy stops and the
    previous version keeps running.
@@ -36,20 +36,25 @@ Merging to `master` is a prod deploy:
 
 To roll back, redeploy the previous deployment from the Railway dashboard (zhenpai service → Deployments).
 
-Railway service settings (set in the dashboard or with the Railway API; they are not stored in the repo):
-
-| Setting | Value |
-| --- | --- |
-| Source | `hbkse/zhenpai`, branch `master`, root directory `/` |
-| Builder | Dockerfile |
-| Pre-deploy command | `zhenpai migrate` |
-| Healthcheck path | `/health` |
-| Restart policy | On failure |
-| Watch paths | ignore `backup/**`, `**/*.md` |
-| Wait for CI | on |
-| Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `PORT=5757` |
-
+The bot listens on `PORT` (5757), which must match the public domain's port in `.railway/railway.ts`.
 Slash commands register in the `TESTING_GUILD_ID` server at startup. `APEX_API_KEY` is only needed for `!map`.
+
+## Railway setup
+
+`.railway/railway.ts` describes the whole Railway project: the bot, Postgres, `pg-backup`, the backup bucket, the
+volumes and an unused MySQL database. Secrets are written as `preserve()`, which keeps the value stored in Railway.
+
+Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
+that is signed in to Railway (`npx @railway/cli login`):
+
+```sh
+(cd .railway && npm ci)
+npx @railway/cli config plan --project 51e9946b-e9fd-4427-80b9-205092a03f12 --environment production --verbose
+```
+
+Read the plan before running the same command with `apply` in place of `plan`. Never apply a plan that deletes or
+replaces Postgres, a volume or the bucket. If someone changes a setting in the dashboard, the next plan shows it as a
+difference: copy it into the file, or the next apply undoes it.
 
 ## Error alerts
 
@@ -67,8 +72,9 @@ Nothing can be sent while Discord is unreachable, the token is invalid, or the w
 ## Backups
 
 Railway's Hobby plan has no built-in database backups, so the `pg-backup` Railway service (source in `backup/`) runs
-`pg_dump` every day at 10:00 UTC and uploads a compressed dump to the `zhenpai-backups` Railway bucket. Dumps older
-than 30 days are pruned, but the newest 7 are always kept. A failed dump exits non-zero and prunes nothing.
+`pg_dump` and uploads a compressed dump to the `zhenpai-backups` Railway bucket. It has no schedule, so it only runs
+when it is deployed. Dumps older than 30 days are pruned, but the newest 7 are always kept. A failed dump exits non-zero
+and prunes nothing.
 
 To trigger a backup now, use the Railway dashboard: `pg-backup` service → Deployments → Redeploy.
 

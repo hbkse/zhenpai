@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@railway/cli": "5.91.2",
     "railway": "3.26.0"
   }
 }
