@@ -22,6 +22,12 @@ ts="$(date -u +%Y%m%dT%H%M%SZ)"
 key="zhenpai-${ts}.dump"
 file="/tmp/${key}"
 
+# Railway's private network can take a few seconds to come up in a new container.
+for _ in $(seq 30); do
+  pg_isready -q -d "$DATABASE_URL" && break
+  sleep 2
+done
+
 echo "dumping database -> ${key}"
 pg_dump --format=custom --compress=9 --dbname="$DATABASE_URL" --file="$file"
 

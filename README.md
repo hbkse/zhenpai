@@ -41,7 +41,8 @@ clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!
 
 ## Railway setup
 
-`.railway/railway.ts` describes the whole Railway project: the bot, Postgres, `pg-backup` and the backup bucket.
+`.railway/railway.ts` describes the whole Railway project: the bot, the Postgres 18 database (`database`), `pg-backup`,
+the backup bucket and the old Postgres 15 database (`Postgres`), which nothing uses any more.
 Secrets are written as `preserve()`, which keeps the value stored in Railway.
 
 Committing the file doesn't change Railway. To change a setting, edit the file, then plan and apply it from a computer
@@ -53,7 +54,7 @@ npx @railway/cli config plan --project 51e9946b-e9fd-4427-80b9-205092a03f12 --en
 ```
 
 Read the plan before running the same command with `apply` in place of `plan`. Never apply a plan that deletes or
-replaces Postgres, a volume or the bucket. If someone changes a setting in the dashboard, the next plan shows it as a
+replaces a database, a volume or the bucket. If someone changes a setting in the dashboard, the next plan shows it as a
 difference: copy it into the file, or the next apply undoes it.
 
 ## Error alerts
@@ -79,27 +80,20 @@ To trigger a backup now, use the Railway dashboard: `pg-backup` service → Depl
 
 ### Restore from backup
 
-Prod runs Postgres 15 with the `timescaledb` and `timescaledb_toolkit` extensions installed, so restore into a
-TimescaleDB image (for example `timescale/timescaledb-ha:pg15`), not plain Postgres.
-
-The dumps are made with a newer `pg_dump` than prod's server (see `backup/Dockerfile`), and an older `pg_restore` can't
-open them. Always restore with the same Postgres image that the backup uses, `postgres:19-alpine`, as below. It also
-opens the older dumps made with version 15.
+Prod runs Postgres 18. Restore with the Postgres image that the backup uses, `postgres:18-alpine`, as below. It also
+opens the older dumps. Dumps from before the move to Postgres 18 (24 December 2026) include the TimescaleDB extension,
+which prod no longer has; `--schema=public` leaves it out.
 
 1. Get the bucket credentials from the Railway dashboard (`zhenpai-backups` → Credentials) and download a dump:
    `aws --endpoint-url "$ENDPOINT" s3 cp s3://<bucket>/zhenpai-<timestamp>.dump .`
 2. Check it locally first:
    ```sh
-   docker run -d --name restore-test -e POSTGRES_PASSWORD=x timescale/timescaledb-ha:pg15
+   docker run -d --name restore-test -e POSTGRES_PASSWORD=x postgres:18-alpine
    docker exec restore-test psql -U postgres -c 'create database r'
-   docker exec restore-test psql -U postgres -d r -c 'create extension if not exists timescaledb; create extension if not exists timescaledb_toolkit; select timescaledb_pre_restore();'
-   docker run --rm --network container:restore-test -v "$PWD":/in postgres:19-alpine \
-     pg_restore --no-owner --no-privileges -d postgres://postgres:x@localhost/r /in/zhenpai-<timestamp>.dump
-   docker exec restore-test psql -U postgres -d r -c 'select timescaledb_post_restore();'
+   docker run --rm --network container:restore-test -v "$PWD":/in postgres:18-alpine \
+     pg_restore --schema=public --no-owner --no-privileges -d postgres://postgres:x@localhost/r /in/zhenpai-<timestamp>.dump
+   docker exec restore-test psql -U postgres -d r -c '\dt'
    ```
-   One error, `unrecognized configuration parameter "transaction_timeout"`, is expected and harmless: Postgres 15
-   doesn't have that setting. It makes `pg_restore` exit with status 1 and report "errors ignored on restore: 1".
-   Errors about Timescale catalog objects that already exist are harmless too. Look into any others.
-3. Restoring into prod replaces live data, so take a fresh dump first. Use the same pre/post-restore steps, and run
-   `pg_restore --clean --if-exists --no-owner --no-privileges -d "<prod DATABASE_URL>"` from the same
-   `postgres:19-alpine` image. This is a manual step for a human; it is not automated anywhere.
+3. Restoring into prod replaces live data, so take a fresh dump first and stop the bot. Then run
+   `pg_restore --clean --if-exists --single-transaction --schema=public --no-owner --no-privileges -d "<prod DATABASE_URL>"`
+   from the same `postgres:18-alpine` image. This is a manual step for a human; it is not automated anywhere.
