@@ -63,6 +63,18 @@ pub async fn mark_reminder_sent(pool: &PgPool, reminder_id: i32) -> sqlx::Result
     Ok(result.rows_affected() == 1)
 }
 
+/// Stop trying to send a reminder that can never be delivered. It is marked
+/// deleted, not sent, so the table shows which ones never arrived.
+pub async fn abandon_reminder(pool: &PgPool, reminder_id: i32) -> sqlx::Result<bool> {
+    let result = sqlx::query!(
+        "UPDATE remindme SET deleted_on = NOW() WHERE id = $1",
+        reminder_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
 pub async fn add_reminder(
     pool: &PgPool,
     user_id: i64,
@@ -163,6 +175,42 @@ mod tests {
             .unwrap();
         }
         assert_eq!(get_active_reminders(&pool, 5).await.unwrap().len(), 5);
+    }
+
+    #[sqlx::test]
+    async fn abandoned_reminders_make_room_for_the_rest(pool: PgPool) {
+        let now = Utc::now().naive_utc();
+        for i in 0..5 {
+            let when = now - Duration::hours(1);
+            add_reminder(
+                &pool,
+                1,
+                10,
+                100,
+                when,
+                &format!("stuck {i}"),
+                ReminderType::Public,
+            )
+            .await
+            .unwrap();
+        }
+        let when = now - Duration::minutes(1);
+        add_reminder(&pool, 1, 10, 100, when, "good", ReminderType::Public)
+            .await
+            .unwrap();
+
+        for reminder in get_active_reminders(&pool, 5).await.unwrap() {
+            assert!(abandon_reminder(&pool, reminder.id).await.unwrap());
+        }
+        let due = get_active_reminders(&pool, 5).await.unwrap();
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].content, "good");
+
+        let unsent = sqlx::query!("SELECT id FROM remindme WHERE sent_on IS NULL")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(unsent.len(), 6, "abandoned reminders are not marked sent");
     }
 
     #[sqlx::test]

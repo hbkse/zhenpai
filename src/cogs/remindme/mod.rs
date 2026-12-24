@@ -2,7 +2,8 @@
 //!
 //! Port of cogs/remindme. Reminders are stored with a naive UTC `remind_time`.
 //! A loop checks every minute for due reminders and sends at most 5 per tick,
-//! oldest first, exactly like the Python `tasks.loop`.
+//! oldest first. Sending goes straight to Discord's HTTP API and never looks in
+//! the cache, which is empty right after a restart and rarely knows the user.
 
 // poise's generated parser calls `.into()` on String's `Infallible` parse
 // error, which rustc >= 1.100 reports as an unreachable call.
@@ -17,9 +18,9 @@ use std::time::Duration;
 use chrono::{LocalResult, NaiveDateTime, Offset as _, TimeZone, Timelike, Utc};
 use chrono_tz::{Tz, US::Central};
 use poise::serenity_prelude as serenity;
+use sqlx::PgPool;
 
 use crate::bot::{Command, Context, Data, Error};
-use crate::cogs::ten_minute_channel::cached_channel_exists;
 
 pub use db::ReminderType;
 
@@ -42,14 +43,14 @@ pub async fn on_event(
 }
 
 pub async fn start(ctx: &serenity::Context, data: &Data) {
-    let ctx = ctx.clone();
+    let http = ctx.http.clone();
     let data = data.clone();
     tokio::spawn(async move {
         tracing::info!("Starting remindme update loop");
         let mut interval = tokio::time::interval(REMINDER_LOOP);
         loop {
             interval.tick().await;
-            if let Err(e) = check_reminders(&ctx, &data).await {
+            if let Err(e) = check_reminders(&http, &data.pool).await {
                 // The Python loop stopped for good on an unexpected error; keep going instead.
                 tracing::error!("reminder loop iteration failed: {e}");
             }
@@ -231,88 +232,105 @@ async fn remind_command_impl(
     Ok(())
 }
 
-async fn check_reminders(ctx: &serenity::Context, data: &Data) -> Result<(), Error> {
-    for reminder in db::get_active_reminders(&data.pool, 5).await? {
+async fn check_reminders(http: &serenity::Http, pool: &PgPool) -> Result<(), Error> {
+    for reminder in db::get_active_reminders(pool, 5).await? {
         tracing::info!("Trying to send reminder id: {}", reminder.id);
-        let user_id = serenity::UserId::new(reminder.user_id as u64);
-        let channel_id = reminder
-            .channel_id
-            .map(|c| serenity::ChannelId::new(c as u64));
-        let Some(kind) = ReminderType::from_db(&reminder.reminder_type) else {
-            tracing::error!(
-                "Unknown reminder type: {} for reminder {}",
-                reminder.reminder_type,
-                reminder.id
-            );
-            continue;
-        };
-        let user_cached = ctx.cache.user(user_id).is_some();
-        let channel_cached = channel_id.is_some_and(|c| cached_channel_exists(ctx, c));
-
-        let sent: Result<(), serenity::Error> = async {
-            match kind {
-                ReminderType::Private => {
-                    if user_cached {
-                        let text = format!("You told me to remind you: {}", reminder.content);
-                        user_id
-                            .direct_message(ctx, serenity::CreateMessage::new().content(text))
-                            .await?;
-                    } else {
-                        tracing::warn!(
-                            "Could not find user {} for reminder {}",
-                            reminder.user_id,
-                            reminder.id
-                        );
-                    }
-                }
-                ReminderType::Public => match channel_id.filter(|_| channel_cached) {
-                    Some(channel) => {
-                        channel
-                            .say(
-                                ctx,
-                                format!("You told me to remind everyone: {}", reminder.content),
-                            )
-                            .await?;
-                    }
-                    None => tracing::warn!(
-                        "Could not find channel {:?} for reminder {}",
-                        reminder.channel_id,
-                        reminder.id
-                    ),
-                },
-                ReminderType::Mention => match channel_id.filter(|_| channel_cached && user_cached)
-                {
-                    Some(channel) => {
-                        let text = format!(
-                            "<@{}> You told me to remind you: {}",
-                            reminder.user_id, reminder.content
-                        );
-                        channel.say(ctx, text).await?;
-                    }
-                    None => tracing::warn!(
-                        "Could not find channel {:?} or user {} for reminder {}",
-                        reminder.channel_id,
-                        reminder.user_id,
-                        reminder.id
-                    ),
-                },
-            }
-            Ok(())
-        }
-        .await;
-
-        match sent {
-            // Like Python: a missing user/channel is logged and the reminder is
-            // still marked sent; a failed send leaves it to be retried next tick.
+        match send_reminder(http, &reminder).await {
             Ok(()) => {
-                if let Err(e) = db::mark_reminder_sent(&data.pool, reminder.id).await {
-                    tracing::error!("Error sending reminder {}: {e}", reminder.id);
+                if let Err(e) = db::mark_reminder_sent(pool, reminder.id).await {
+                    tracing::error!("Error marking reminder {} as sent: {e}", reminder.id);
                 }
             }
+            // Retrying can't help, and would use up a slot in every batch.
+            Err(e) if is_permanent(&e) => {
+                tracing::error!("Giving up on reminder {}: {e}", reminder.id);
+                if let Err(e) = db::abandon_reminder(pool, reminder.id).await {
+                    tracing::error!("Error abandoning reminder {}: {e}", reminder.id);
+                }
+            }
+            // Left unsent, so the next tick tries again.
             Err(e) => tracing::error!("Error sending reminder {}: {e}", reminder.id),
         }
     }
     Ok(())
+}
+
+#[derive(Debug)]
+enum SendError {
+    /// The row can't be turned into a message.
+    BadRow(&'static str),
+    Discord(serenity::Error),
+}
+
+impl std::fmt::Display for SendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::BadRow(reason) => f.write_str(reason),
+            Self::Discord(e) => e.fmt(f),
+        }
+    }
+}
+
+impl From<serenity::Error> for SendError {
+    fn from(e: serenity::Error) -> Self {
+        Self::Discord(e)
+    }
+}
+
+async fn send_reminder(http: &serenity::Http, reminder: &db::Reminder) -> Result<(), SendError> {
+    let kind = ReminderType::from_db(&reminder.reminder_type)
+        .ok_or(SendError::BadRow("unknown reminder type"))?;
+    let content = &reminder.content;
+    let text = match kind {
+        ReminderType::Private => format!("You told me to remind you: {content}"),
+        ReminderType::Public => format!("You told me to remind everyone: {content}"),
+        ReminderType::Mention => format!(
+            "<@{}> You told me to remind you: {content}",
+            reminder.user_id
+        ),
+    };
+    let message = serenity::CreateMessage::new().content(text);
+    match kind {
+        ReminderType::Private => {
+            serenity::UserId::new(reminder.user_id as u64)
+                .direct_message(http, message)
+                .await?;
+        }
+        ReminderType::Public | ReminderType::Mention => {
+            let channel_id = reminder
+                .channel_id
+                .ok_or(SendError::BadRow("no channel to post in"))?;
+            serenity::ChannelId::new(channel_id as u64)
+                .send_message(http, message)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Will sending the same reminder again fail the same way?
+fn is_permanent(error: &SendError) -> bool {
+    match error {
+        SendError::BadRow(_) => true,
+        // serenity refused to send it, e.g. the text is over Discord's limit.
+        SendError::Discord(serenity::Error::Model(_)) => true,
+        SendError::Discord(serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(r))) => {
+            is_permanent_status(r.status_code)
+        }
+        SendError::Discord(_) => false,
+    }
+}
+
+/// Discord understood the request and said no: DMs closed or no access (403),
+/// the user or channel is gone (404), or the message is invalid (400). Rate
+/// limits, outages and a bad bot token (401) aren't the reminder's fault.
+fn is_permanent_status(status: serenity::StatusCode) -> bool {
+    matches!(
+        status,
+        serenity::StatusCode::BAD_REQUEST
+            | serenity::StatusCode::FORBIDDEN
+            | serenity::StatusCode::NOT_FOUND
+    )
 }
 
 #[cfg(test)]
@@ -445,5 +463,24 @@ mod tests {
             ),
             "2026-01-02 03:04:05.000120-06:00"
         );
+    }
+
+    #[test]
+    fn only_refusals_are_permanent() {
+        for status in [400, 403, 404] {
+            let status = serenity::StatusCode::from_u16(status).unwrap();
+            assert!(is_permanent_status(status), "{status}");
+        }
+        for status in [401, 429, 500, 502, 503] {
+            let status = serenity::StatusCode::from_u16(status).unwrap();
+            assert!(!is_permanent_status(status), "{status}");
+        }
+        assert!(is_permanent(&SendError::BadRow("no channel to post in")));
+        assert!(is_permanent(&SendError::Discord(serenity::Error::Model(
+            serenity::ModelError::MessageTooLong(1)
+        ))));
+        assert!(!is_permanent(&SendError::Discord(serenity::Error::Other(
+            "connection reset"
+        ))));
     }
 }
