@@ -10,7 +10,7 @@ use poise::serenity_prelude as serenity;
 use sqlx::PgPool;
 
 use crate::bot::{Command, Context, Data, Error};
-use crate::cogs::ten_minute_channel::{
+use crate::features::ten_minute_channel::{
     cached_channel_exists, convert_text_channel, require_permission,
 };
 

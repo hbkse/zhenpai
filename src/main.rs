@@ -9,8 +9,8 @@
 #![allow(unreachable_code)]
 
 mod bot;
-mod cogs;
 mod config;
+mod features;
 mod health;
 mod logbuf;
 mod util;

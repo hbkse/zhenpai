@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use poise::serenity_prelude as serenity;
 use sqlx::PgPool;
 
-use crate::cogs;
 use crate::config::Config;
+use crate::features;
 use crate::util::ArgsError;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -30,7 +30,7 @@ pub async fn run(config: Config, pool: PgPool) -> anyhow::Result<()> {
 
     let options = poise::FrameworkOptions {
         commands: {
-            let mut commands = cogs::commands();
+            let mut commands = features::commands();
             commands.push(help());
             commands
         },
@@ -94,10 +94,10 @@ async fn event_handler(
     if let serenity::FullEvent::Ready { .. } = event
         && !BACKGROUND_STARTED.swap(true, Ordering::SeqCst)
     {
-        cogs::start_background_tasks(ctx, data).await;
+        features::start_background_tasks(ctx, data).await;
     }
 
-    cogs::on_event(ctx, event, data).await;
+    features::on_event(ctx, event, data).await;
     Ok(())
 }
 

@@ -1,4 +1,4 @@
-//! Helpers shared by cogs.
+//! Helpers shared by features.
 
 use std::fmt;
 
