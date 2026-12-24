@@ -110,7 +110,7 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
         E::UnknownCommand { .. } | E::NotAnOwner { .. } => {}
         E::Setup { error, .. } => tracing::error!("setup failed: {error}"),
         E::EventHandler { error, event, .. } => {
-            tracing::warn!(
+            tracing::error!(
                 "event handler error in {}: {error}",
                 event.snake_case_name()
             )
@@ -175,7 +175,11 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
                 )
                 .await
             } else {
-                tracing::warn!("command `{}` failed: {error}", ctx.command().qualified_name);
+                tracing::error!(
+                    channel = ctx.channel_id().get(),
+                    "command `{}` failed: {error}",
+                    ctx.command().qualified_name
+                );
             }
         }
         other => {

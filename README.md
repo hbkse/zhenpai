@@ -67,6 +67,19 @@ Railway service settings (set in the dashboard or with the Railway API; they are
 | Wait for CI | on |
 | Variables | `DISCORD_BOT_TOKEN`, `OWNER_ID`, `TESTING_GUILD_ID`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`), `APEX_API_KEY`, `PORT=5757` |
 
+## Error alerts
+
+The bot DMs the owner (`OWNER_ID`) when something breaks:
+
+- **Errors and panics** (`src/alerts.rs`): everything logged with `tracing::error!`, and every panic. Log at `warn` for
+  anything that shouldn't alert. A new error is sent at once; repeats are counted and sent as a summary, first after
+  10 minutes and then less and less often. There are never more than 5 of these DMs in 10 minutes.
+- **Crashes** (`src/supervisor.rs`): `zhenpai` runs the bot as a child process, `zhenpai bot`. If the child dies without
+  a deploy stopping it, the parent DMs its last output and exits with an error so that Railway restarts it. More
+  crashes within an hour edit that DM instead of sending another. On a terminal the bot runs directly, without this.
+
+Nothing can be sent while Discord is unreachable, the token is invalid, or the whole container is killed at once.
+
 ## Backups
 
 Railway's Hobby plan has no built-in database backups, so the `pg-backup` Railway service (source in `backup/`) runs

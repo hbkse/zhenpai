@@ -20,6 +20,7 @@ pub fn init_tracing() {
         // Colour only on a terminal; Railway shows raw escape codes otherwise.
         .with(fmt::layer().with_ansi(io::stdout().is_terminal()))
         .with(fmt::layer().with_ansi(false).with_writer(|| RingWriter))
+        .with(crate::alerts::AlertLayer)
         .init();
 }
 

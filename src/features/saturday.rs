@@ -36,7 +36,7 @@ pub async fn start(ctx: &serenity::Context, data: &Data) {
             if Utc::now().with_timezone(&run_offset()).weekday() == Weekday::Sat
                 && let Err(e) = send_saturday(&ctx, owner).await
             {
-                tracing::warn!("saturday: failed to DM owner: {e}");
+                tracing::error!("saturday: failed to DM owner: {e}");
             }
             // Don't fire twice within the same second.
             tokio::time::sleep(Duration::from_secs(1)).await;

@@ -44,6 +44,7 @@ async fn map(ctx: Context<'_>) -> Result<(), Error> {
         }
     };
     if resp.status() != reqwest::StatusCode::OK {
+        tracing::error!("Apex map rotation returned status {}", resp.status());
         ctx.say(format!(
             "Failed to fetch map rotation (status {}).",
             resp.status().as_u16()

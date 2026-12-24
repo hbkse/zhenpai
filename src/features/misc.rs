@@ -8,7 +8,7 @@ use rand::RngExt;
 use serenity::{EditMember, GetMessages, Message, MessageId, ReactionType, Timestamp, User};
 
 use crate::bot::{Command, Context, Data, Error};
-use crate::util::ArgsError;
+use crate::util::{ArgsError, boxed_http_status, http_status};
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -603,19 +603,6 @@ async fn delete_ids(
         }
     }
     Ok(())
-}
-
-fn boxed_http_status(e: &Error) -> Option<u16> {
-    e.downcast_ref::<serenity::Error>().and_then(http_status)
-}
-
-fn http_status(e: &serenity::Error) -> Option<u16> {
-    match e {
-        serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(resp)) => {
-            Some(resp.status_code.as_u16())
-        }
-        _ => None,
-    }
 }
 
 #[cfg(test)]

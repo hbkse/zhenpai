@@ -28,6 +28,7 @@ const TOKEN_URL: &str = "https://data.wowtoken.app/token/current.json";
 async fn wowtoken(ctx: Context<'_>) -> Result<(), Error> {
     let resp = ctx.data().http.get(TOKEN_URL).send().await?;
     if resp.status() != reqwest::StatusCode::OK {
+        tracing::error!("WoW token price returned status {}", resp.status());
         ctx.say(format!(
             "Failed to fetch the token price (status {}).",
             resp.status().as_u16()

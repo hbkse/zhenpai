@@ -10,6 +10,7 @@
 use poise::serenity_prelude as serenity;
 
 use crate::bot::{Command, Data};
+use crate::util::boxed_http_status;
 
 pub mod admin;
 pub mod apex;
@@ -43,7 +44,14 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
     macro_rules! dispatch {
         ($($m:ident),*) => {$(
             if let Err(e) = $m::on_event(ctx, event, data).await {
-                tracing::warn!("{} failed handling {}: {e}", stringify!($m), event.snake_case_name());
+                let (module, event) = (stringify!($m), event.snake_case_name());
+                // No permission, or the message is already gone: nothing is broken,
+                // so don't alert the owner.
+                if matches!(boxed_http_status(&e), Some(403 | 404)) {
+                    tracing::warn!("{module} failed handling {event}: {e}");
+                } else {
+                    tracing::error!("{module} failed handling {event}: {e}");
+                }
             }
         )*};
     }
