@@ -77,20 +77,27 @@ To trigger a backup now, use the Railway dashboard: `pg-backup` service → Depl
 
 ### Restore from backup
 
-Prod's Postgres image has the `timescaledb` and `timescaledb_toolkit` extensions installed, so restore into a
+Prod runs Postgres 15 with the `timescaledb` and `timescaledb_toolkit` extensions installed, so restore into a
 TimescaleDB image (for example `timescale/timescaledb-ha:pg15`), not plain Postgres.
+
+The dumps are made with a newer `pg_dump` than prod's server (see `backup/Dockerfile`), and an older `pg_restore` can't
+open them. Always restore with the same Postgres image that the backup uses, `postgres:19-alpine`, as below. It also
+opens the older dumps made with version 15.
 
 1. Get the bucket credentials from the Railway dashboard (`zhenpai-backups` → Credentials) and download a dump:
    `aws --endpoint-url "$ENDPOINT" s3 cp s3://<bucket>/zhenpai-<timestamp>.dump .`
 2. Check it locally first:
    ```sh
-   docker run -d --name restore-test -e POSTGRES_PASSWORD=x -v "$PWD":/in timescale/timescaledb-ha:pg15
+   docker run -d --name restore-test -e POSTGRES_PASSWORD=x timescale/timescaledb-ha:pg15
    docker exec restore-test psql -U postgres -c 'create database r'
-   docker exec restore-test psql -U postgres -d r -c 'create extension timescaledb; create extension timescaledb_toolkit; select timescaledb_pre_restore();'
-   docker exec restore-test pg_restore -U postgres -d r --no-owner --no-privileges /in/zhenpai-<timestamp>.dump
+   docker exec restore-test psql -U postgres -d r -c 'create extension if not exists timescaledb; create extension if not exists timescaledb_toolkit; select timescaledb_pre_restore();'
+   docker run --rm --network container:restore-test -v "$PWD":/in postgres:19-alpine \
+     pg_restore --no-owner --no-privileges -d postgres://postgres:x@localhost/r /in/zhenpai-<timestamp>.dump
    docker exec restore-test psql -U postgres -d r -c 'select timescaledb_post_restore();'
    ```
-   Errors about Timescale catalog objects that already exist are expected.
-3. Restoring into prod replaces live data, so take a fresh dump first. Use the same pre/post-restore steps with
-   `pg_restore --clean --if-exists --no-owner --no-privileges -d "<prod DATABASE_URL>"`. This is a manual step for a
-   human; it is not automated anywhere.
+   One error, `unrecognized configuration parameter "transaction_timeout"`, is expected and harmless: Postgres 15
+   doesn't have that setting. It makes `pg_restore` exit with status 1 and report "errors ignored on restore: 1".
+   Errors about Timescale catalog objects that already exist are harmless too. Look into any others.
+3. Restoring into prod replaces live data, so take a fresh dump first. Use the same pre/post-restore steps, and run
+   `pg_restore --clean --if-exists --no-owner --no-privileges -d "<prod DATABASE_URL>"` from the same
+   `postgres:19-alpine` image. This is a manual step for a human; it is not automated anywhere.
