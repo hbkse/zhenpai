@@ -6,6 +6,7 @@
 //
 // preserve() means "keep whatever value Railway holds". Every secret uses it, so
 // no secret value belongs in this file.
+import { readFileSync } from "node:fs";
 import { bucket, defineRailway, github, image, postgres, preserve, project, service, volume } from "railway/iac";
 
 const REPO = "hbkse/zhenpai";
@@ -102,9 +103,26 @@ export default defineRailway(() => {
     },
   });
 
+  // Temporary: restores the newest backup and compares it with the live database.
+  const restoreCheck = service("restore-check", {
+    source: image("postgres:18-alpine"),
+    start: `/bin/bash -c 'echo "$VERIFY_SCRIPT" | base64 -d > /tmp/verify.sh && exec bash /tmp/verify.sh'`,
+    replicas: { [REGION]: 1 },
+    deploy: { restartPolicyType: "NEVER" },
+    env: {
+      VERIFY_SCRIPT: readFileSync(new URL("./verify.sh", import.meta.url)).toString("base64"),
+      LIVE_URL: database.env.DATABASE_URL,
+      AWS_ACCESS_KEY_ID: "${{zhenpai-backups.ACCESS_KEY_ID}}",
+      AWS_SECRET_ACCESS_KEY: "${{zhenpai-backups.SECRET_ACCESS_KEY}}",
+      S3_BUCKET: "${{zhenpai-backups.BUCKET}}",
+      S3_ENDPOINT: "${{zhenpai-backups.ENDPOINT}}",
+      S3_REGION: "${{zhenpai-backups.REGION}}",
+    },
+  });
+
   return project("zhenpai", {
     id: "51e9946b-e9fd-4427-80b9-205092a03f12",
     variables: { managed: true },
-    resources: [database, zhenpai, pgBackup, backups, oldPostgres, postgresData],
+    resources: [database, zhenpai, pgBackup, backups, oldPostgres, postgresData, restoreCheck],
   });
 });
