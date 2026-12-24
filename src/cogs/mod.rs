@@ -17,6 +17,7 @@ pub mod misc;
 pub mod remindme;
 pub mod reposts;
 pub mod saturday;
+pub mod scryfall;
 pub mod tags;
 pub mod ten_minute_channel;
 pub mod voice_logging;
@@ -30,6 +31,7 @@ pub fn commands() -> Vec<Command> {
     all.extend(remindme::commands());
     all.extend(reposts::commands());
     all.extend(saturday::commands());
+    all.extend(scryfall::commands());
     all.extend(tags::commands());
     all.extend(ten_minute_channel::commands());
     all.extend(voice_logging::commands());
@@ -52,6 +54,7 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
         remindme,
         reposts,
         saturday,
+        scryfall,
         tags,
         ten_minute_channel,
         voice_logging,
@@ -66,6 +69,7 @@ pub async fn start_background_tasks(ctx: &serenity::Context, data: &Data) {
     remindme::start(ctx, data).await;
     reposts::start(ctx, data).await;
     saturday::start(ctx, data).await;
+    scryfall::start(ctx, data).await;
     tags::start(ctx, data).await;
     ten_minute_channel::start(ctx, data).await;
     voice_logging::start(ctx, data).await;
