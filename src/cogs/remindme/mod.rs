@@ -259,7 +259,7 @@ async fn check_reminders(http: &serenity::Http, pool: &PgPool) -> Result<(), Err
 enum SendError {
     /// The row can't be turned into a message.
     BadRow(&'static str),
-    Discord(serenity::Error),
+    Discord(Box<serenity::Error>),
 }
 
 impl std::fmt::Display for SendError {
@@ -273,7 +273,7 @@ impl std::fmt::Display for SendError {
 
 impl From<serenity::Error> for SendError {
     fn from(e: serenity::Error) -> Self {
-        Self::Discord(e)
+        Self::Discord(Box::new(e))
     }
 }
 
@@ -310,14 +310,16 @@ async fn send_reminder(http: &serenity::Http, reminder: &db::Reminder) -> Result
 
 /// Will sending the same reminder again fail the same way?
 fn is_permanent(error: &SendError) -> bool {
-    match error {
-        SendError::BadRow(_) => true,
+    let SendError::Discord(error) = error else {
+        return true;
+    };
+    match error.as_ref() {
         // serenity refused to send it, e.g. the text is over Discord's limit.
-        SendError::Discord(serenity::Error::Model(_)) => true,
-        SendError::Discord(serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(r))) => {
+        serenity::Error::Model(_) => true,
+        serenity::Error::Http(serenity::HttpError::UnsuccessfulRequest(r)) => {
             is_permanent_status(r.status_code)
         }
-        SendError::Discord(_) => false,
+        _ => false,
     }
 }
 
@@ -476,11 +478,10 @@ mod tests {
             assert!(!is_permanent_status(status), "{status}");
         }
         assert!(is_permanent(&SendError::BadRow("no channel to post in")));
-        assert!(is_permanent(&SendError::Discord(serenity::Error::Model(
-            serenity::ModelError::MessageTooLong(1)
-        ))));
-        assert!(!is_permanent(&SendError::Discord(serenity::Error::Other(
-            "connection reset"
-        ))));
+        let too_long = serenity::Error::Model(serenity::ModelError::MessageTooLong(1));
+        assert!(is_permanent(&too_long.into()));
+        assert!(!is_permanent(
+            &serenity::Error::Other("connection reset").into()
+        ));
     }
 }
