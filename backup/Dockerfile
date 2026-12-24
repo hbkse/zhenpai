@@ -1,6 +1,6 @@
 # Nightly pg_dump of the zhenpai Postgres into a Railway storage bucket.
 # Runs as a Railway cron service (root directory: backup/). Exits when done.
-FROM postgres:15-alpine
+FROM postgres:19-alpine
 
 RUN apk add --no-cache aws-cli
 
