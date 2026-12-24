@@ -138,7 +138,12 @@ async fn timeout(ctx: Context<'_>, minutes: Option<i64>) -> Result<(), Error> {
 ///   !deletelast N - Delete last N messages
 ///   !deletelast N @user - Delete last N messages from specific user
 ///   Reply to a message - Delete up to and including that message
-#[poise::command(discard_spare_arguments, prefix_command)]
+#[poise::command(
+    discard_spare_arguments,
+    prefix_command,
+    guild_only,
+    required_permissions = "MANAGE_MESSAGES"
+)]
 async fn deletelast(ctx: Context<'_>, n: Option<i64>, user: Option<User>) -> Result<(), Error> {
     let Some(cmd_msg) = invoking_message(ctx) else {
         return Ok(());
@@ -276,7 +281,12 @@ async fn deletelast(ctx: Context<'_>, n: Option<i64>, user: Option<User>) -> Res
 /// Example: !nuke 5
 /// Example: !nuke 30
 /// Max: 2 hours (120 minutes)
-#[poise::command(discard_spare_arguments, prefix_command)]
+#[poise::command(
+    discard_spare_arguments,
+    prefix_command,
+    guild_only,
+    required_permissions = "MANAGE_MESSAGES"
+)]
 async fn nuke(ctx: Context<'_>, minutes: i64) -> Result<(), Error> {
     if minutes < 1 {
         ctx.say("❌ Please provide a valid number of minutes greater than 0.")
