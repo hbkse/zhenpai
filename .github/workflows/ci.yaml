@@ -51,10 +51,7 @@ jobs:
       - name: Build
         run: cargo build --locked
 
-      - name: Migrations match the Flyway history
-        run: ci/check-migrations.sh postgres://zhenpai:zhenpai@localhost:5432 target/debug/zhenpai
-
-      - name: Migrate
+      - name: Migrations run on an empty database
         run: target/debug/zhenpai migrate
 
       - name: .sqlx query data is up to date

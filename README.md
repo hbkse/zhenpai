@@ -26,21 +26,21 @@ cargo clippy --all-targets -- -D warnings
 cargo test                 # DB tests use #[sqlx::test]; needs the local Postgres running
 ```
 
-CI (`.github/workflows/ci.yaml`) runs the same checks on every PR, plus `ci/check-migrations.sh`.
+CI (`.github/workflows/ci.yaml`) runs the same checks on every PR and every push to `master`. It also
+runs the migrations on an empty database and checks that `.sqlx/` is up to date.
 
 ## Database migrations
 
 Migrations are plain SQL files in `migrations/`, named `<number>_<description>.sql`, applied in order by sqlx and
 recorded in the `_sqlx_migrations` table. They are compiled into the binary.
 
-- Add a change: create the next file, e.g. `migrations/0002_add_foo.sql`, run `cargo run -- migrate`, then
+- Add a change: create the next file, e.g. `migrations/0003_add_foo.sql`, run `cargo run -- migrate`, then
   `cargo sqlx prepare -- --all-targets` if you changed any queries, and commit the `.sqlx/` changes.
 - Never edit a migration that has already been merged. sqlx stores a checksum and refuses to start if one changes.
 - Keep migrations additive. Anything that drops or rewrites data needs a fresh backup first (see below).
 
-`0001_baseline.sql` is the schema the old Flyway migrations (V1–V17, kept in `ci/flyway-history/`) produced. It is
-skipped on a database that already has it, which is the case in prod. `ci/check-migrations.sh` proves it matches the
-Flyway history exactly.
+`0001_baseline.sql` creates the starting schema. It is skipped on a database that already has it, which is the case in
+prod. Its comments mention files that no longer exist, but fixing them would change its checksum.
 
 ## How deploys work
 
