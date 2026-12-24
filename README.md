@@ -28,7 +28,7 @@ prod. Its comments mention files that no longer exist, but fixing them would cha
 
 Merging to `master` is a prod deploy:
 
-1. GitHub Actions CI runs. Railway's "Wait for CI" setting is off, so the deploy doesn't wait for it.
+1. GitHub Actions CI runs. Railway's "Wait for CI" setting holds the deploy until CI passes.
 2. Railway builds the `Dockerfile`.
 3. The pre-deploy command `zhenpai migrate` applies pending migrations. If it fails, the deploy stops and the
    previous version keeps running.
@@ -72,9 +72,8 @@ Nothing can be sent while Discord is unreachable, the token is invalid, or the w
 ## Backups
 
 Railway's Hobby plan has no built-in database backups, so the `pg-backup` Railway service (source in `backup/`) runs
-`pg_dump` and uploads a compressed dump to the `zhenpai-backups` Railway bucket. It has no schedule, so it only runs
-when it is deployed. Dumps older than 30 days are pruned, but the newest 7 are always kept. A failed dump exits non-zero
-and prunes nothing.
+`pg_dump` every day at 10:00 UTC and uploads a compressed dump to the `zhenpai-backups` Railway bucket. Dumps older
+than 30 days are pruned, but the newest 7 are always kept. A failed dump exits non-zero and prunes nothing.
 
 To trigger a backup now, use the Railway dashboard: `pg-backup` service → Deployments → Redeploy.
 

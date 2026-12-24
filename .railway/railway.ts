@@ -57,7 +57,7 @@ export default defineRailway(() => {
 
   const zhenpai = service("zhenpai", {
     // checkSuites is the dashboard's "Wait for CI".
-    source: github(REPO, { branch: "master", checkSuites: false }),
+    source: github(REPO, { branch: "master", checkSuites: true }),
     // Railway builds the root Dockerfile whatever this builder says.
     build: {
       builder: "NIXPACKS",
@@ -101,7 +101,6 @@ export default defineRailway(() => {
   });
 
   // --- Backups --------------------------------------------------------------
-  // pg-backup has no cronSchedule, so it only runs when it is deployed.
   const backups = bucket("zhenpai-backups", { region: "sjc" });
 
   const pgBackup = service("pg-backup", {
@@ -109,7 +108,8 @@ export default defineRailway(() => {
     // Railway builds backup/Dockerfile whatever this builder says.
     build: { builder: "RAILPACK", buildEnvironment: "V3", watchPatterns: ["/backup/**"] },
     replicas: { [REGION]: 1 },
-    deploy: { restartPolicyType: "NEVER" },
+    // Every day at 10:00 UTC.
+    deploy: { cronSchedule: "0 10 * * *", restartPolicyType: "NEVER" },
     env: {
       AWS_ACCESS_KEY_ID: "${{zhenpai-backups.ACCESS_KEY_ID}}",
       AWS_SECRET_ACCESS_KEY: "${{zhenpai-backups.SECRET_ACCESS_KEY}}",
