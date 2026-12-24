@@ -6,7 +6,8 @@
 //
 // preserve() means "keep whatever value Railway holds". Every secret uses it, so
 // no secret value belongs in this file.
-import { bucket, defineRailway, github, image, preserve, project, service, volume } from "railway/iac";
+import { readFileSync } from "node:fs";
+import { bucket, defineRailway, github, image, postgres, preserve, project, service, volume } from "railway/iac";
 
 const REPO = "hbkse/zhenpai";
 const REGION = "us-west2";
@@ -22,7 +23,7 @@ export default defineRailway(() => {
     alerts: { usage: { "80": {}, "95": {}, "100": {} } },
   });
 
-  const postgres = service("Postgres", {
+  const oldPostgres = service("Postgres", {
     source: image("ghcr.io/railwayapp-templates/timescale-postgis-ssl:pg15-ts2.12"),
     build: { builder: "NIXPACKS" },
     replicas: { [REGION]: 1 },
@@ -46,6 +47,22 @@ export default defineRailway(() => {
       POSTGRES_USER: preserve(),
       RAILWAY_RUN_UID: preserve(),
       SSL_CERT_DAYS: preserve(),
+    },
+  });
+
+  // The Postgres 18 database that replaces it.
+  const database = postgres("database", { region: REGION });
+
+  // Temporary: copies the old database into the new one and compares them.
+  const dbCopy = service("db-copy", {
+    source: image("postgres:18"),
+    start: `/bin/bash -c 'echo "$COPY_SCRIPT" | base64 -d > /tmp/copy.sh && exec bash /tmp/copy.sh'`,
+    replicas: { [REGION]: 1 },
+    deploy: { restartPolicyType: "NEVER" },
+    env: {
+      COPY_SCRIPT: readFileSync(new URL("./copy.sh", import.meta.url)).toString("base64"),
+      SRC_URL: "${{Postgres.DATABASE_PRIVATE_URL}}",
+      DST_URL: database.env.DATABASE_URL,
     },
   });
 
@@ -100,6 +117,6 @@ export default defineRailway(() => {
   return project("zhenpai", {
     id: "51e9946b-e9fd-4427-80b9-205092a03f12",
     variables: { managed: true },
-    resources: [postgres, postgresData, zhenpai, pgBackup, backups],
+    resources: [database, dbCopy, oldPostgres, postgresData, zhenpai, pgBackup, backups],
   });
 });
