@@ -67,7 +67,9 @@ accounts, whose user ids go in `CLAUDE_USER_IDS`, separated by commas.
 personal plan, so opening it to anyone else means switching to a Claude API key.
 
 - The bot runs Claude Code (`claude -p`) once per question. It can search and read web pages. It can't run commands,
-  read files or see the bot's secrets, the channel or earlier questions.
+  read files or see the bot's secrets or earlier questions.
+- With `read_channel`, the channel's last 100 messages go to Claude along with the question. This only works where the
+  bot is in the server and can read the channel's history.
 - To sign it in, run `claude setup-token` on a computer and save the result in Railway as `CLAUDE_CODE_OAUTH_TOKEN` on
   the `zhenpai` service. The token lasts a year. When it stops working, `/claude` says so, and the same steps replace it.
 - The Claude Code version is pinned in the `Dockerfile` and doesn't update itself. New Claude models can need a newer one.
