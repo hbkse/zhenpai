@@ -34,7 +34,7 @@ runs the migrations on an empty database and checks that `.sqlx/` is up to date.
 Migrations are plain SQL files in `migrations/`, named `<number>_<description>.sql`, applied in order by sqlx and
 recorded in the `_sqlx_migrations` table. They are compiled into the binary.
 
-- Add a change: create the next file, e.g. `migrations/0003_add_foo.sql`, run `cargo run -- migrate`, then
+- Add a change: create the next file, e.g. `migrations/0004_add_foo.sql`, run `cargo run -- migrate`, then
   `cargo sqlx prepare -- --all-targets` if you changed any queries, and commit the `.sqlx/` changes.
 - Never edit a migration that has already been merged. sqlx stores a checksum and refuses to start if one changes.
 - Keep migrations additive. Anything that drops or rewrites data needs a fresh backup first (see below).
