@@ -122,11 +122,7 @@ async fn stop_requested() {
 }
 
 /// DM the owner about a crash, or update the DM about the crash loop it is part of.
-async fn report_crash(
-    config: &Config,
-    status: ExitStatus,
-    lines: &[String],
-) -> Result<(), serenity::Error> {
+async fn report_crash(config: &Config, status: ExitStatus, lines: &[String]) -> anyhow::Result<()> {
     let http = serenity::Http::new(&config.discord_bot_token);
     let owner = serenity::UserId::new(config.owner_id);
     let dm = owner.create_dm_channel(&http).await?;
@@ -149,13 +145,14 @@ async fn report_crash(
             let text = format!("{}\n{details}", crash_title(count + 1, first, now));
             message
                 .edit(&http, serenity::EditMessage::new().content(text))
-                .await
+                .await?;
         }
         None => {
             let text = format!("{}\n{details}", crash_title(1, now, now));
-            dm.say(&http, text).await.map(|_| ())
+            dm.say(&http, text).await?;
         }
     }
+    Ok(())
 }
 
 fn crash_title(count: u32, first: DateTime<Utc>, last: DateTime<Utc>) -> String {
