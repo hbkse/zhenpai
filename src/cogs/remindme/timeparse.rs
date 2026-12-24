@@ -1,16 +1,12 @@
 //! Natural-language time parsing for reminders.
 //!
-//! The Python bot used `parsedatetime.Calendar().parseDT()`. This is a port of
-//! the subset of its English grammar that reminders realistically use, keeping
-//! parsedatetime's quirks: date-only phrases like "tomorrow" default to 09:00,
-//! a bare weekday keeps the current time of day, past times are not rolled
-//! forward, "this <weekday>" means this Monday-based week, and so on.
-//! `fixture.rs` holds parsedatetime 2.6's real outputs for ~150 phrases, and
-//! the tests below require an exact match for every one of them.
+//! The rules: date-only phrases like "tomorrow" default to 09:00, a bare weekday
+//! keeps the current time of day, past times are not rolled forward, "this
+//! <weekday>" means this Monday-based week, and so on. `fixture.rs` lists the
+//! expected result for several hundred phrases.
 //!
-//! As in parsedatetime, recognised phrases are picked out of the text and
-//! other words are ignored ("please in 1 hour" works). If nothing at all is
-//! recognised, the parse fails.
+//! Recognised phrases are picked out of the text and other words are ignored
+//! ("please in 1 hour" works). If nothing at all is recognised, the parse fails.
 
 use std::sync::LazyLock;
 
@@ -42,7 +38,7 @@ const MONTHS: [&str; 12] = [
     "december|dec",
 ];
 
-/// parsedatetime's `numbers` table (note: no "twelve" and nothing above twenty).
+/// Number words that can start a duration. Others ("twelve", "thirty") are not understood.
 const NUMBER_WORDS: [(&str, f64); 22] = [
     ("zero", 0.0),
     ("one", 1.0),
@@ -68,7 +64,7 @@ const NUMBER_WORDS: [(&str, f64); 22] = [
     ("twenty", 20.0),
 ];
 
-/// Named times of day (parsedatetime's `re_sources`). Longest first so the
+/// Named times of day, as hours. Longest first so the
 /// regex alternation prefers "end of day" over shorter overlaps.
 const NAMED_TIMES: [(&str, u32); 12] = [
     ("end of day", 17),
@@ -96,7 +92,7 @@ enum Unit {
     Years,
 }
 
-/// parsedatetime's `units` table. Plurals outside it ("hrs", "wks") are not units.
+/// Duration units. Other spellings ("hrs", "wks") are not understood.
 fn unit_for(word: &str) -> Option<Unit> {
     Some(match word {
         "second" | "seconds" | "sec" | "secs" | "s" => Unit::Seconds,
@@ -175,7 +171,7 @@ static RE_DURATION: LazyLock<Regex> = LazyLock::new(|| {
 
 enum DateSpec {
     /// A date chosen by a "start of day" phrase (tomorrow, next monday, next
-    /// week, ...). parsedatetime puts these at 09:00.
+    /// week, ...). These are at 09:00.
     StartOfDay(NaiveDate),
     /// An explicit date or a bare weekday. Keeps the current time of day.
     KeepTime(NaiveDate),
@@ -236,7 +232,7 @@ fn hour_with_meridian(hour: u32, meridian: Option<&str>) -> Option<u32> {
 }
 
 /// Parse `text` relative to `now`, a naive wall-clock time in the user's
-/// timezone (parsedatetime's sourceTime). Returns `None` when nothing in the
+/// timezone. Returns `None` when nothing in the
 /// text looks like a time.
 pub fn parse(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     let now = now.with_nanosecond(0)?;
@@ -398,7 +394,7 @@ pub fn parse(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     }
 
     // Relative durations ("in 2 hours and 15 minutes"). Ignored when a date
-    // phrase is present, as in parsedatetime ("tomorrow in 1 hour" = tomorrow 09:00).
+    // phrase is present ("tomorrow in 1 hour" = tomorrow 09:00).
     let mut seconds = 0f64;
     let mut months = 0i64;
     for c in RE_DURATION.captures_iter(&text) {
@@ -453,7 +449,7 @@ mod tests {
 
     use super::super::fixture;
 
-    /// The Wednesday-afternoon source time of `fixture::CASES`.
+    /// The Wednesday-afternoon "now" of `fixture::CASES`.
     fn source() -> NaiveDateTime {
         NaiveDate::from_ymd_opt(2026, 11, 25)
             .unwrap()
@@ -478,12 +474,12 @@ mod tests {
     }
 
     #[test]
-    fn matches_parsedatetime_on_a_wednesday_afternoon() {
+    fn phrases_on_a_wednesday_afternoon() {
         assert_matches(fixture::CASES, source());
     }
 
     #[test]
-    fn matches_parsedatetime_on_a_sunday_morning() {
+    fn phrases_on_a_sunday_morning() {
         let now = NaiveDate::from_ymd_opt(2026, 11, 29)
             .unwrap()
             .and_hms_opt(8, 5, 9)

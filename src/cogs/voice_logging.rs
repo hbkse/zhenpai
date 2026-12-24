@@ -1,6 +1,6 @@
 //! Voice channel activity logging.
 //!
-//! Port of cogs/voice_logging: posts an embed to the configured log channel
+//! Posts an embed to the configured log channel
 //! when a member joins, leaves or moves between voice channels.
 
 // poise's generated parser calls `.into()` on String's `Infallible` parse
@@ -14,7 +14,6 @@ use crate::cogs::ten_minute_channel::{
     cached_channel_exists, convert_text_channel, require_permission,
 };
 
-/// discord.py's Color.green(), .red() and .orange().
 const GREEN: u32 = 0x2ecc71;
 const RED: u32 = 0xe74c3c;
 const ORANGE: u32 = 0xe67e22;
@@ -90,16 +89,6 @@ fn describe_change(
     }
 }
 
-/// discord.py's `member.avatar.url`: the user's own (not per-server) avatar, or none.
-fn avatar_url(user: &serenity::User) -> Option<String> {
-    let hash = user.avatar.as_ref()?;
-    let ext = if hash.is_animated() { "gif" } else { "png" };
-    Some(format!(
-        "https://cdn.discordapp.com/avatars/{}/{hash}.{ext}?size=1024",
-        user.id
-    ))
-}
-
 fn voice_embed(
     member: &serenity::Member,
     before: Option<serenity::ChannelId>,
@@ -107,7 +96,7 @@ fn voice_embed(
 ) -> Option<serenity::CreateEmbed> {
     let (title, description, color) = describe_change(member.user.id, before, after)?;
     let mut author = serenity::CreateEmbedAuthor::new(member.display_name());
-    if let Some(url) = avatar_url(&member.user) {
+    if let Some(url) = member.user.avatar_url() {
         author = author.icon_url(url);
     }
     Some(
@@ -229,7 +218,7 @@ mod db {
             "INSERT INTO voice_log_config (guild_id, log_channel_id, updated_at)
              VALUES ($1, $2, NOW())
              ON CONFLICT (guild_id)
-             DO UPDATE SET log_channel_id = $2, updated_at = NOW()",
+             DO UPDATE SET log_channel_id = $2, enabled = true, updated_at = NOW()",
             guild_id,
             channel_id
         )
@@ -298,13 +287,11 @@ mod db {
         }
 
         #[sqlx::test]
-        async fn setup_after_disable_keeps_it_disabled(pool: PgPool) {
-            // Python's upsert doesn't touch `enabled`, so re-running setup on a
-            // disabled guild leaves logging off until `voicelog enable`.
+        async fn setup_after_disable_turns_logging_back_on(pool: PgPool) {
             set_log_channel(&pool, 1, 100).await.unwrap();
             disable_logging(&pool, 1).await.unwrap();
             set_log_channel(&pool, 1, 300).await.unwrap();
-            assert_eq!(get_log_channel(&pool, 1).await.unwrap(), None);
+            assert_eq!(get_log_channel(&pool, 1).await.unwrap(), Some(300));
         }
     }
 }

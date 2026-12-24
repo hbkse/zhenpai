@@ -1,8 +1,7 @@
-//! To remind us to do good things on Saturday. Port of cogs/saturday.
+//! To remind us to do good things on Saturday.
 //!
-//! Every day at 07:00 UTC-6 (a fixed offset, like the Python bot, so it is
-//! 08:00 local during daylight saving time), if today is Saturday, DM the
-//! owner the Saturday image.
+//! Every day at 07:00 UTC-6 (a fixed offset, so it is 08:00 Central during
+//! daylight saving time), if today is Saturday, DM the owner the Saturday image.
 
 use std::time::Duration;
 
@@ -34,8 +33,7 @@ pub async fn start(ctx: &serenity::Context, data: &Data) {
                 .to_std()
                 .unwrap_or(Duration::ZERO);
             tokio::time::sleep(wait).await;
-            // `datetime.date.today()`: the server's local date.
-            if chrono::Local::now().weekday() == Weekday::Sat
+            if Utc::now().with_timezone(&run_offset()).weekday() == Weekday::Sat
                 && let Err(e) = send_saturday(&ctx, owner).await
             {
                 tracing::warn!("saturday: failed to DM owner: {e}");
@@ -56,7 +54,7 @@ async fn send_saturday(ctx: &serenity::Context, owner: serenity::UserId) -> Resu
     Ok(())
 }
 
-/// 07:00 at UTC-6, the `SEVEN_AM_CENTRAL` of the Python loop.
+/// US Central standard time.
 fn run_offset() -> FixedOffset {
     FixedOffset::west_opt(6 * 3600).expect("valid offset")
 }

@@ -75,10 +75,11 @@ pub async fn abandon_reminder(pool: &PgPool, reminder_id: i32) -> sqlx::Result<b
     Ok(result.rows_affected() == 1)
 }
 
+/// `guild_id` is `None` for reminders created in a DM.
 pub async fn add_reminder(
     pool: &PgPool,
     user_id: i64,
-    guild_id: i64,
+    guild_id: Option<i64>,
     channel_id: i64,
     remind_time: NaiveDateTime,
     content: &str,
@@ -110,7 +111,7 @@ mod tests {
         add_reminder(
             &pool,
             1,
-            10,
+            Some(10),
             100,
             now - Duration::minutes(1),
             "newer",
@@ -121,7 +122,7 @@ mod tests {
         add_reminder(
             &pool,
             1,
-            10,
+            Some(10),
             100,
             now - Duration::minutes(5),
             "older",
@@ -132,7 +133,7 @@ mod tests {
         add_reminder(
             &pool,
             1,
-            10,
+            Some(10),
             100,
             now + Duration::hours(1),
             "future",
@@ -165,7 +166,7 @@ mod tests {
             add_reminder(
                 &pool,
                 1,
-                10,
+                Some(10),
                 100,
                 past,
                 &format!("r{i}"),
@@ -185,7 +186,7 @@ mod tests {
             add_reminder(
                 &pool,
                 1,
-                10,
+                Some(10),
                 100,
                 when,
                 &format!("stuck {i}"),
@@ -195,7 +196,7 @@ mod tests {
             .unwrap();
         }
         let when = now - Duration::minutes(1);
-        add_reminder(&pool, 1, 10, 100, when, "good", ReminderType::Public)
+        add_reminder(&pool, 1, Some(10), 100, when, "good", ReminderType::Public)
             .await
             .unwrap();
 
@@ -216,7 +217,7 @@ mod tests {
     #[sqlx::test]
     async fn new_reminders_default_columns(pool: PgPool) {
         let when = Utc::now().naive_utc();
-        add_reminder(&pool, 7, 8, 9, when, "x", ReminderType::Mention)
+        add_reminder(&pool, 7, Some(8), 9, when, "x", ReminderType::Mention)
             .await
             .unwrap();
         let row = sqlx::query!(

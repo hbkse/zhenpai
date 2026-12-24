@@ -1,13 +1,11 @@
 //! Channels where messages are automatically deleted after a configurable time.
 //!
-//! Port of cogs/ten_minute_channel. Registered channels live in the
-//! `ten_minute_channels` table and are mirrored in memory. Every message in a
-//! registered channel is deleted after the channel's period; as with discord.py's
-//! `message.delete(delay=...)`, pending deletions are not persisted across restarts.
+//! Registered channels live in the `ten_minute_channels` table and are mirrored
+//! in memory. Every message in a registered channel is deleted after the
+//! channel's period. Pending deletions are not persisted across restarts.
 //!
-//! Also home to two helpers other cogs use: [`require_permission`], which matches
-//! discord.py's `commands.has_permissions`, and [`cached_channel_exists`], which
-//! matches `bot.get_channel(id) is not None`.
+//! Also home to three helpers voice_logging uses: [`require_permission`],
+//! [`cached_channel_exists`] and [`convert_text_channel`].
 
 // poise's generated parser calls `.into()` on String's `Infallible` parse
 // error, which rustc >= 1.100 reports as an unreachable call.
@@ -24,7 +22,7 @@ use sqlx::PgPool;
 use crate::bot::{Command, Context, Data, Error};
 
 /// (guild_id, channel_id) -> delete_after_minutes, in database load order and
-/// then insertion order (like the Python dict).
+/// then insertion order.
 static REGISTERED: LazyLock<Mutex<IndexMap<(u64, u64), i32>>> =
     LazyLock::new(|| Mutex::new(IndexMap::new()));
 static LOADED: AtomicBool = AtomicBool::new(false);
@@ -52,7 +50,7 @@ pub async fn start(_ctx: &serenity::Context, data: &Data) {
             );
             LOADED.store(true, Ordering::SeqCst);
         }
-        // Python's cog_load would fail and the cog wouldn't load at all.
+        // LOADED stays false, so no messages are deleted.
         Err(e) => tracing::error!("could not load auto-delete channels: {e}"),
     }
 }
@@ -83,7 +81,7 @@ pub async fn on_event(
     let (channel_id, message_id) = (message.channel_id, message.id);
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(minutes as u64 * 60)).await;
-        // discord.py swallows HTTP errors from delayed deletes; so do we.
+        // Failures are fine to ignore: usually someone already deleted it.
         let _ = channel_id.delete_message(&http, message_id).await;
     });
     tracing::debug!("Scheduled deletion of message {message_id} in {minutes} minutes");
@@ -113,7 +111,7 @@ fn validate_minutes(minutes: i64) -> Result<(), &'static str> {
     }
 }
 
-/// A check failure whose text is shown to the user, like a discord.py CheckFailure.
+/// A check failure whose text is shown to the user.
 #[derive(Debug)]
 pub(crate) struct CheckFailure(pub String);
 
@@ -125,10 +123,9 @@ impl std::fmt::Display for CheckFailure {
 
 impl std::error::Error for CheckFailure {}
 
-/// discord.py's `@commands.has_permissions(...)`: the author's permissions in the
-/// invoking channel must include `required`, otherwise the check fails with
-/// discord.py's message. `name` is discord.py's display name for the
-/// permission ("Manage Channels", "Manage Server").
+/// The author's permissions in the invoking channel must include `required`,
+/// otherwise the check fails with a message saying what's missing. `name` is
+/// the permission's name in Discord's UI ("Manage Channels", "Manage Server").
 pub(crate) async fn require_permission(
     ctx: Context<'_>,
     required: serenity::Permissions,
@@ -174,7 +171,7 @@ async fn manage_channels(ctx: Context<'_>) -> Result<bool, Error> {
     .await
 }
 
-/// `bot.get_channel(id) is not None`: a guild channel or thread in the cache.
+/// Whether the bot can see this guild channel or thread, according to the cache.
 pub(crate) fn cached_channel_exists(ctx: &serenity::Context, id: serenity::ChannelId) -> bool {
     ctx.cache.guilds().into_iter().any(|guild_id| {
         ctx.cache
@@ -183,8 +180,8 @@ pub(crate) fn cached_channel_exists(ctx: &serenity::Context, id: serenity::Chann
     })
 }
 
-/// discord.py's TextChannel converter: a text (or news) channel by id, mention or name.
-/// `None` means the argument didn't name one ("Invalid argument(s)." in Python).
+/// A text (or news) channel by id, mention or name. `None` means the argument
+/// didn't name one.
 pub(crate) async fn convert_text_channel(
     ctx: Context<'_>,
     arg: &str,
@@ -209,7 +206,7 @@ fn is_forbidden(error: &serenity::Error) -> bool {
         if r.status_code == serenity::StatusCode::FORBIDDEN)
 }
 
-/// Parse an optional integer argument like discord.py's `int` converter.
+/// Parse an optional integer argument.
 /// `Err(())` means the user typed something that isn't an integer.
 fn parse_int(arg: Option<&str>, default: i64) -> Result<i64, ()> {
     match arg {
@@ -401,7 +398,6 @@ async fn configure10min(
     channel: String,
     delete_after_minutes: String,
 ) -> Result<(), Error> {
-    // discord.py converts every argument before running the command body.
     let Some(channel) = convert_text_channel(ctx, &channel).await else {
         ctx.say("Invalid argument(s).").await?;
         return Ok(());
@@ -600,7 +596,7 @@ mod tests {
     }
 
     #[test]
-    fn int_arguments_like_discord_py() {
+    fn int_arguments() {
         assert_eq!(parse_int(None, 10), Ok(10));
         assert_eq!(parse_int(Some("5"), 10), Ok(5));
         assert_eq!(parse_int(Some("+5"), 10), Ok(5));

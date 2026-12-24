@@ -1,4 +1,4 @@
-//! World of Warcraft commands. Port of cogs/wow.py.
+//! World of Warcraft commands.
 
 use chrono::DateTime;
 use chrono_tz::America::Chicago;
@@ -27,8 +27,12 @@ const TOKEN_URL: &str = "https://data.wowtoken.app/token/current.json";
 #[poise::command(discard_spare_arguments, prefix_command)]
 async fn wowtoken(ctx: Context<'_>) -> Result<(), Error> {
     let resp = ctx.data().http.get(TOKEN_URL).send().await?;
-    // Like the Python bot: any non-200 response is silently ignored.
     if resp.status() != reqwest::StatusCode::OK {
+        ctx.say(format!(
+            "Failed to fetch the token price (status {}).",
+            resp.status().as_u16()
+        ))
+        .await?;
         return Ok(());
     }
     let data: Value = resp.json().await?;
@@ -56,11 +60,9 @@ fn format_token_message(data: &Value) -> Result<String, Error> {
     ))
 }
 
-/// `fromisoformat(..).astimezone(America/Chicago).strftime("%Y-%m-%d %I:%M:%S %p %Z")`
+/// An RFC 3339 timestamp as US Central time, e.g. "2026-07-01 12:00:00 PM CDT".
 fn readable_time(iso: &str) -> Result<String, Error> {
-    let parsed = DateTime::parse_from_rfc3339(iso)
-        .or_else(|_| DateTime::parse_from_str(iso, "%Y-%m-%dT%H:%M:%S%.f%:z"))?;
-    Ok(parsed
+    Ok(DateTime::parse_from_rfc3339(iso)?
         .with_timezone(&Chicago)
         .format("%Y-%m-%d %I:%M:%S %p %Z")
         .to_string())
@@ -72,7 +74,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn formats_like_python() {
+    fn formats_price_and_update_time() {
         let data = json!({
             "current_time": "2026-11-29T07:28:17+00:00",
             "price_data": {"us": 329170, "eu": 1},

@@ -1,7 +1,7 @@
 //! Leaves a raised eyebrow react on messages that are recent reposts.
 //!
-//! Port of cogs/reposts. Links to YouTube videos, Reddit posts and tweets are
-//! remembered per channel for 3 days, in memory only.
+//! Links to YouTube videos, Reddit posts and tweets are remembered per channel
+//! for 3 days, in memory only.
 
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -15,7 +15,6 @@ use crate::bot::{Command, Data, Error};
 const TTL: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 const CAPACITY: usize = 1000;
 
-/// Checked in this order, like the Python list.
 static PATTERNS: LazyLock<[Regex; 4]> = LazyLock::new(|| {
     [
         r"(https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/)[\w-]+)",
@@ -29,10 +28,8 @@ static PATTERNS: LazyLock<[Regex; 4]> = LazyLock::new(|| {
 static CACHE: LazyLock<Mutex<TtlCache>> =
     LazyLock::new(|| Mutex::new(TtlCache::new(CAPACITY, TTL)));
 
-/// helpers/TTLCache.py, minus its bug: there, re-adding a key queued a second
-/// expiry, and once the first expiry removed the key the second one raised
-/// KeyError on every later access. Here a key simply expires `ttl` after it was
-/// first added (as in Python before that crash); re-adding doesn't extend it.
+/// A bounded set of keys. Each key expires `ttl` after it was first added;
+/// re-adding it doesn't extend that.
 struct TtlCache {
     entries: IndexMap<String, Instant>,
     capacity: usize,
@@ -62,7 +59,7 @@ impl TtlCache {
     /// Returns false when the cache is full (the key is not stored).
     fn insert(&mut self, key: String, now: Instant) -> bool {
         self.clear_expired(now);
-        if self.entries.len() >= self.capacity {
+        if self.entries.len() >= self.capacity && !self.entries.contains_key(&key) {
             return false;
         }
         self.entries.entry(key).or_insert(now);
@@ -70,7 +67,7 @@ impl TtlCache {
     }
 }
 
-/// All links in `content`, pattern by pattern, like the flattened re.findall results.
+/// All links in `content`, pattern by pattern.
 fn find_links(content: &str) -> Vec<&str> {
     PATTERNS
         .iter()
@@ -179,7 +176,6 @@ mod tests {
         assert!(cache.insert("b".into(), now));
         assert!(!cache.insert("c".into(), now));
         assert!(!cache.contains("c", now));
-        // Python also returned False for re-setting an existing key when full.
-        assert!(!cache.insert("a".into(), now));
+        assert!(cache.insert("a".into(), now), "already stored");
     }
 }

@@ -1,6 +1,6 @@
 //! Remind me to do something in the future.
 //!
-//! Port of cogs/remindme. Reminders are stored with a naive UTC `remind_time`.
+//! Reminders are stored with a naive UTC `remind_time`.
 //! A loop checks every minute for due reminders and sends at most 5 per tick,
 //! oldest first. Sending goes straight to Discord's HTTP API and never looks in
 //! the cache, which is empty right after a restart and rarely knows the user.
@@ -13,11 +13,13 @@ mod db;
 mod fixture;
 mod timeparse;
 
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use chrono::{LocalResult, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::{Tz, US::Central};
 use poise::serenity_prelude as serenity;
+use regex::Regex;
 use sqlx::PgPool;
 
 use crate::bot::{Command, Context, Data, Error};
@@ -27,7 +29,7 @@ pub use db::ReminderType;
 const REMINDER_LOOP: Duration = Duration::from_secs(60);
 
 /// Discord doesn't expose a user's timezone, so relative times assume
-/// US/Central, like the Python bot.
+/// US/Central.
 const USER_TIMEZONE: Tz = Central;
 
 pub fn commands() -> Vec<Command> {
@@ -51,7 +53,7 @@ pub async fn start(ctx: &serenity::Context, data: &Data) {
         loop {
             interval.tick().await;
             if let Err(e) = check_reminders(&http, &data.pool).await {
-                // The Python loop stopped for good on an unexpected error; keep going instead.
+                // Keep going: the next tick tries again.
                 tracing::error!("reminder loop iteration failed: {e}");
             }
         }
@@ -59,16 +61,16 @@ pub async fn start(ctx: &serenity::Context, data: &Data) {
 }
 
 /// Convert a natural-language time to a naive UTC datetime, or `None` if it
-/// couldn't be parsed. Mirrors `_convert_time` (parsedatetime + pytz.localize).
+/// couldn't be parsed.
 fn convert_time(text: &str, now_utc: chrono::DateTime<Utc>) -> Option<NaiveDateTime> {
     let now_local = now_utc.with_timezone(&USER_TIMEZONE).naive_local();
     let local = timeparse::parse(text, now_local)?;
     Some(localize(local).naive_utc())
 }
 
-/// pytz's `localize(dt)` with its default `is_dst=False`: ambiguous times
-/// (the repeated hour in November) resolve to standard time, and times that
-/// don't exist (the skipped hour in March) are read with the standard offset.
+/// Read a wall-clock time as US/Central. Ambiguous times (the repeated hour in
+/// November) resolve to standard time, and times that don't exist (the skipped
+/// hour in March) are read with the standard offset.
 fn localize(local: NaiveDateTime) -> chrono::DateTime<Utc> {
     match USER_TIMEZONE.from_local_datetime(&local) {
         LocalResult::Single(t) => t.with_timezone(&Utc),
@@ -115,6 +117,9 @@ async fn remindus(ctx: Context<'_>, #[rest] message: String) -> Result<(), Error
     remind_command_impl(ctx, message.trim(), false).await
 }
 
+static IN_THIS_CHAT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)in this (?:chat|channel)").unwrap());
+
 /// What to store for a reminder command, or the reply explaining why not.
 #[derive(Debug, PartialEq)]
 enum Parsed {
@@ -126,7 +131,7 @@ enum Parsed {
     Reply(String),
 }
 
-/// The pure part of `_remind_command_impl`.
+/// The pure part of `remind_command_impl`.
 fn parse_reminder(message: &str, is_private: bool, now: chrono::DateTime<Utc>) -> Parsed {
     let mut reminder_type = if is_private {
         ReminderType::Private
@@ -134,20 +139,12 @@ fn parse_reminder(message: &str, is_private: bool, now: chrono::DateTime<Utc>) -
         ReminderType::Public
     };
 
-    // "in this chat" / "in this channel": detected case-insensitively but, as in
-    // Python, only removed where it appears in exactly this lowercase form.
-    let mut message = message.to_string();
-    for phrase in ["in this chat", "in this channel"] {
-        if message.to_lowercase().contains(phrase) {
-            message = message.replace(phrase, "").trim().to_string();
-            if is_private {
-                reminder_type = ReminderType::Mention;
-            }
-            break;
-        }
+    if is_private && IN_THIS_CHAT.is_match(message) {
+        reminder_type = ReminderType::Mention;
     }
+    let message = IN_THIS_CHAT.replace_all(message, "");
 
-    let Some((time_phrase, content)) = message.split_once(" to ") else {
+    let Some((time_phrase, content)) = message.trim().split_once(" to ") else {
         return Parsed::Reply(
             "I couldn't understand. This command expects \" to \" to exactly separate the time and message, like \"!remind me tomorrow to check the mail\" :smile:".into(),
         );
@@ -179,12 +176,10 @@ async fn remind_command_impl(
             content,
             reminder_type,
         } => {
-            // Python dereferenced ctx.guild.id here, so DMs failed with an error.
-            let guild_id = ctx.guild_id().ok_or("remindme used outside a guild")?;
             db::add_reminder(
                 &ctx.data().pool,
                 ctx.author().id.get() as i64,
-                guild_id.get() as i64,
+                ctx.guild_id().map(|id| id.get() as i64),
                 ctx.channel_id().get() as i64,
                 remind_time,
                 &content,
@@ -346,13 +341,13 @@ mod tests {
     }
 
     #[test]
-    fn localize_matches_pytz_is_dst_false() {
-        // 2026-11-01 01:30 happens twice in Central; pytz picks CST (UTC-6).
+    fn localize_handles_daylight_saving_changes() {
+        // 2026-11-01 01:30 happens twice in Central; CST (UTC-6) wins.
         assert_eq!(
             localize(naive(2026, 11, 1, 1, 30, 0)).naive_utc(),
             naive(2026, 11, 1, 7, 30, 0)
         );
-        // 2026-03-08 02:30 doesn't exist; pytz reads it with the standard offset.
+        // 2026-03-08 02:30 doesn't exist; it is read with the standard offset.
         assert_eq!(
             localize(naive(2026, 3, 8, 2, 30, 0)).naive_utc(),
             naive(2026, 3, 8, 8, 30, 0)
@@ -406,13 +401,13 @@ mod tests {
     }
 
     #[test]
-    fn mixed_case_phrase_sets_type_but_is_not_removed() {
+    fn in_this_chat_is_matched_in_any_case() {
         let now = utc(2026, 11, 25, 20, 30, 15);
         assert_eq!(
             parse_reminder("in 1 hour to eat In This Chat", true, now),
             Parsed::Reminder {
                 remind_time: naive(2026, 11, 25, 21, 30, 15),
-                content: "eat In This Chat".into(),
+                content: "eat".into(),
                 reminder_type: ReminderType::Mention,
             }
         );

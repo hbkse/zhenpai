@@ -101,9 +101,8 @@ async fn event_handler(
     Ok(())
 }
 
-/// Mirrors the Python bot's on_command_error: the same user-facing messages
-/// for the same failures, silence for unknown commands and non-owners, and a
-/// log line for everything else.
+/// Replies with a short message for failures the user can act on, stays silent
+/// for unknown commands and non-owners, and logs everything else.
 async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
     use poise::FrameworkError as E;
 
@@ -189,8 +188,7 @@ async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
 
 /// Shows this message
 ///
-/// Like discord.py's default help command: `!help` lists the visible commands,
-/// `!help <command>` shows one command's usage and description.
+/// `!help` lists the visible commands, `!help <command>` shows one command's usage and description.
 #[poise::command(prefix_command, discard_spare_arguments)]
 async fn help(ctx: Context<'_>, command: Option<String>) -> Result<(), Error> {
     let commands = &ctx.framework().options().commands;
@@ -255,7 +253,7 @@ fn command_help(cmd: &Command) -> String {
     out
 }
 
-/// discord.py's list formatting: "A", "A and B", "A, B, and C".
+/// Join names into a sentence: "A", "A and B", "A, B, and C".
 fn join_names(names: &[&str]) -> String {
     match names {
         [] => String::new(),
@@ -286,7 +284,7 @@ mod tests {
     use super::join_names;
 
     #[test]
-    fn joins_permission_names_like_discord_py() {
+    fn joins_permission_names() {
         assert_eq!(join_names(&["Manage Channels"]), "Manage Channels");
         assert_eq!(join_names(&["A", "B"]), "A and B");
         assert_eq!(join_names(&["A", "B", "C"]), "A, B, and C");

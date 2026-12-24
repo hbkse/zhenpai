@@ -1,13 +1,12 @@
 use anyhow::{Context as _, Result};
 
-/// Runtime configuration, read from the same environment variable names the
-/// Python bot used.
+/// Runtime configuration, read from environment variables.
 #[derive(Debug, Clone)]
 pub struct Config {
     pub discord_bot_token: String,
     pub owner_id: u64,
-    /// Slash commands are registered to this guild on startup (like the Python
-    /// bot). Global registration is manual via `!sync global`.
+    /// Slash commands are registered to this guild on startup.
+    /// Global registration is manual via `!sync global`.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
     pub commit_hash: String,

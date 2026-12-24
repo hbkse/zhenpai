@@ -1,8 +1,7 @@
-//! Generated from parsedatetime 2.6 by `Calendar().parseDT(input, sourceTime=...)` with the
-//! source times below. This is the oracle for timeparse.rs; regenerate it rather than
-//! editing it by hand.
+//! Expected results for timeparse.rs: what each phrase means at the given "now".
+//! `None` means the phrase isn't understood.
 
-/// sourceTime = 2026-11-25 14:30:15
+/// now = 2026-11-25 14:30:15, a Wednesday
 pub const CASES: &[(&str, Option<&str>)] = &[
     ("in 1 hour", Some("2026-11-25 15:30:15")),
     ("1 hour", Some("2026-11-25 15:30:15")),
@@ -220,7 +219,7 @@ pub const CASES: &[(&str, Option<&str>)] = &[
     ("2 mth", Some("2027-01-25 14:30:15")),
 ];
 
-/// sourceTime = 2026-11-29 08:05:09
+/// now = 2026-11-29 08:05:09, a Sunday
 pub const CASES_SUNDAY_MORNING: &[(&str, Option<&str>)] = &[
     ("in 1 hour", Some("2026-11-29 09:05:09")),
     ("1 hour", Some("2026-11-29 09:05:09")),

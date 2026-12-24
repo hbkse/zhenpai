@@ -1,4 +1,4 @@
-//! Commands for Apex Legends (port of cogs/apex/).
+//! Commands for Apex Legends.
 
 use poise::serenity_prelude as serenity;
 use serde_json::Value;
@@ -79,15 +79,14 @@ fn map_message(data: &Value, now: i64) -> String {
     let next_map = map_name(next);
 
     let remaining = match current.get("remainingSecs").and_then(Value::as_i64) {
-        Some(secs) => secs,
+        Some(secs) => secs.max(0),
         None => match current.get("end").and_then(Value::as_i64) {
             Some(end) => (end - now).max(0),
             None => 0,
         },
     };
-    // Python floor division and modulo.
-    let hours = remaining.div_euclid(3600);
-    let minutes = remaining.rem_euclid(3600).div_euclid(60);
+    let hours = remaining / 3600;
+    let minutes = remaining % 3600 / 60;
 
     format!(
         "Current ranked map is **{current_map}** for **{hours} hours {minutes} minutes**. \

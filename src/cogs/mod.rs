@@ -1,4 +1,4 @@
-//! One module per Python cog. Every module exposes the same three hooks:
+//! One module per feature. Every module exposes the same three hooks:
 //!
 //! - `commands()`  the module's poise commands
 //! - `on_event()`  called for every gateway event (messages, voice state, ...)

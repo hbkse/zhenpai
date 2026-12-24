@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO voice_log_config (guild_id, log_channel_id, updated_at)\n             VALUES ($1, $2, NOW())\n             ON CONFLICT (guild_id)\n             DO UPDATE SET log_channel_id = $2, enabled = true, updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "626dd0aa6d70968630b93faae5f9338fe547d2cb782c3233cae3d48967d4687e"
+}

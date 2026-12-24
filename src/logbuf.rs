@@ -1,5 +1,5 @@
 //! Logging to stdout plus an in-memory ring buffer of recent lines, which the
-//! owner-only `!logs` command reads (the Python bot tailed info.log instead).
+//! owner-only `!logs` command reads.
 
 use std::collections::VecDeque;
 use std::io::{self, IsTerminal};

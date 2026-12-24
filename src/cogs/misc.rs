@@ -1,4 +1,4 @@
-//! Miscellaneous commands (port of cogs/misc.py).
+//! Miscellaneous commands.
 
 use std::time::Duration;
 
@@ -32,7 +32,6 @@ pub async fn on_event(
         if new_message.author.bot {
             return Ok(());
         }
-        // ("based", ["based on", "based off"], "on what?") is disabled in the Python bot too.
         if let Some(response) = call_and_response(
             &new_message.content,
             "buy the dip",
@@ -383,7 +382,6 @@ fn plural(n: i64) -> &'static str {
 async fn roll(ctx: Context<'_>, n: Option<i64>) -> Result<(), Error> {
     let n = n.unwrap_or(100);
     if n < 1 {
-        // random.randint(1, n) raises ValueError for n < 1.
         return Err(ArgsError(format!("empty range for roll: 1..={n}")).into());
     }
     let roll = rand::rng().random_range(1..=n);
@@ -431,23 +429,10 @@ async fn pfp(ctx: Context<'_>, user: User) -> Result<(), Error> {
     Ok(())
 }
 
-/// The URL discord.py's `User.display_avatar.url` produces.
+/// The user's avatar as a PNG (or GIF if animated), or their default avatar.
 fn display_avatar_url(user: &User) -> String {
-    const BASE: &str = "https://cdn.discordapp.com";
-    match &user.avatar {
-        Some(hash) => {
-            let hash = hash.to_string();
-            let ext = if hash.starts_with("a_") { "gif" } else { "png" };
-            format!("{BASE}/avatars/{}/{hash}.{ext}?size=1024", user.id)
-        }
-        None => {
-            let index = match user.discriminator {
-                None => (user.id.get() >> 22) % 6,
-                Some(d) => u64::from(d.get()) % 5,
-            };
-            format!("{BASE}/embed/avatars/{index}.png")
-        }
-    }
+    // serenity links to WebP, which is less handy to save.
+    user.face().replace(".webp?", ".png?")
 }
 
 mod ben_cmd {
@@ -491,8 +476,7 @@ where
     explanation
 }
 
-/// Parse a free-text day the way the Python bot's parsedatetime did for the
-/// inputs people actually type: "tomorrow", "next friday", "in 3 weeks",
+/// Parse a free-text day: "tomorrow", "next friday", "in 3 weeks",
 /// "dec 25", "12/25/2026", ...
 fn parse_day<Tz: TimeZone>(content: &str, now: chrono::DateTime<Tz>) -> Option<NaiveDate>
 where
@@ -510,8 +494,8 @@ where
         .ok()?
         .date_naive();
 
-    // parsedatetime rolls a month/day without a year that is already past to
-    // next year ("jan 1" in November means next January).
+    // A month/day without a year that is already past means next year ("jan 1"
+    // in November means next January).
     if date < today && names_calendar_date(&text) && !has_year(&text) {
         return date.with_year(date.year() + 1);
     }
@@ -696,7 +680,7 @@ mod tests {
             ben_message("July 5, 2026", now),
             "On Sunday, July 05, 2026, they are off. But, this is their last day off (Sunday) before returning to work."
         );
-        // Dates before the anchor wrap around like Python's modulo.
+        // Dates before the anchor follow the same cycle backwards.
         assert_eq!(
             ben_message("June 21, 2026", now),
             "On Sunday, June 21, 2026, they are off. But, this is their last day off (Sunday) before returning to work."
@@ -758,10 +742,8 @@ mod tests {
         assert_eq!(plural(5), "s");
     }
 
-    /// Expected dates are what the Python bot's parsedatetime returned for the
-    /// same input with the same "now" (2026-11-29 12:00).
     #[test]
-    fn parse_day_matches_parsedatetime() {
+    fn parses_days() {
         let now = chrono::Utc
             .with_ymd_and_hms(2026, 11, 29, 12, 0, 0)
             .unwrap();

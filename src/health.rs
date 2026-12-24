@@ -1,7 +1,7 @@
 use axum::{Json, Router, routing::get};
 use serde_json::json;
 
-/// The only HTTP surface left: Railway's healthcheck.
+/// Serves `/health`, Railway's healthcheck.
 pub async fn serve(port: u16) {
     let app = Router::new().route(
         "/health",

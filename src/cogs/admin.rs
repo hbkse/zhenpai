@@ -1,6 +1,4 @@
-//! Admin commands for managing the bot. Port of cogs/admin.py.
-//!
-//! load_cog / unload_cog are not ported: Rust has no runtime extension loading.
+//! Admin commands for managing the bot.
 
 use poise::serenity_prelude as serenity;
 
@@ -20,7 +18,7 @@ pub async fn on_event(
 
 pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
 
-/// Library versions shown by `!debug` (in place of the discord.py version).
+/// Library versions shown by `!debug`.
 const LIBRARY_VERSIONS: &str = "poise 0.7.1, serenity 0.12.5";
 
 const DISCORD_MESSAGE_LIMIT: usize = 2000;
@@ -34,8 +32,8 @@ async fn debug(ctx: Context<'_>) -> Result<(), Error> {
         format!("Logged in as: {user}"),
         format!("Library versions: {LIBRARY_VERSIONS}"),
         format!("Commit hash: {}", data.config.commit_hash),
-        format!("Server time: {}", now.format("%Y-%m-%d %H:%M:%S%.6f")),
-        format!("Bot uptime: {}", python_timedelta(now - data.start_time)),
+        format!("Server time: {}", now.format("%Y-%m-%d %H:%M:%S")),
+        format!("Bot uptime: {}", format_uptime(now - data.start_time)),
     ];
     tracing::info!("Debug command used.");
     ctx.say(message.join("\n")).await?;
@@ -65,7 +63,7 @@ async fn change_status(ctx: Context<'_>, message: String) -> Result<(), Error> {
     Ok(())
 }
 
-/// Recent log lines (the Python bot tailed info.log; this reads the in-memory buffer).
+/// Recent log lines, from the in-memory buffer.
 #[poise::command(discard_spare_arguments, prefix_command, owners_only, hide_in_help)]
 async fn logs(ctx: Context<'_>, lines: Option<u32>) -> Result<(), Error> {
     let lines = crate::logbuf::tail(lines.filter(|&n| n > 0).unwrap_or(20) as usize);
@@ -111,9 +109,8 @@ fn yaml_block(lines: &[String], limit: usize) -> String {
 
 /// Syncs the slash commands with the given guild
 ///
-/// Like discord.py's `tree.sync(guild=...)`: without `copy` only guild-specific
-/// commands are synced, and this bot has none, so it clears the guild's
-/// commands. With `copy`, all commands are registered to the guild.
+/// With `copy`, registers every slash command to the guild. Without it, clears
+/// the guild's own commands and leaves only the global ones.
 #[poise::command(
     discard_spare_arguments,
     prefix_command,
@@ -155,26 +152,11 @@ async fn sync_global(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Python's `str(timedelta)`: `[D day[s], ]H:MM:SS[.ffffff]`.
-fn python_timedelta(d: chrono::TimeDelta) -> String {
-    let total_us = d.num_microseconds().unwrap_or(i64::MAX);
-    let (days, rem_us) = (
-        total_us.div_euclid(86_400_000_000),
-        total_us.rem_euclid(86_400_000_000),
-    );
-    let secs = rem_us / 1_000_000;
-    let micros = rem_us % 1_000_000;
-    let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
-    let mut out = String::new();
-    if days != 0 {
-        let unit = if days.abs() == 1 { "day" } else { "days" };
-        out.push_str(&format!("{days} {unit}, "));
-    }
-    out.push_str(&format!("{h}:{m:02}:{s:02}"));
-    if micros != 0 {
-        out.push_str(&format!(".{micros:06}"));
-    }
-    out
+/// `4d 1h 2m 3s`
+fn format_uptime(d: chrono::TimeDelta) -> String {
+    let secs = d.num_seconds();
+    let (days, h, m, s) = (secs / 86_400, secs / 3600 % 24, secs / 60 % 60, secs % 60);
+    format!("{days}d {h}h {m}m {s}s")
 }
 
 #[cfg(test)]
@@ -183,16 +165,12 @@ mod tests {
     use chrono::TimeDelta;
 
     #[test]
-    fn timedelta_matches_python() {
-        assert_eq!(python_timedelta(TimeDelta::seconds(0)), "0:00:00");
-        assert_eq!(python_timedelta(TimeDelta::seconds(3723)), "1:02:03");
+    fn uptime_format() {
+        assert_eq!(format_uptime(TimeDelta::seconds(0)), "0d 0h 0m 0s");
+        assert_eq!(format_uptime(TimeDelta::seconds(3723)), "0d 1h 2m 3s");
         assert_eq!(
-            python_timedelta(TimeDelta::seconds(86_400 + 5) + TimeDelta::microseconds(42)),
-            "1 day, 0:00:05.000042"
-        );
-        assert_eq!(
-            python_timedelta(TimeDelta::days(3) + TimeDelta::hours(25)),
-            "4 days, 1:00:00"
+            format_uptime(TimeDelta::days(3) + TimeDelta::hours(25)),
+            "4d 1h 0m 0s"
         );
     }
 

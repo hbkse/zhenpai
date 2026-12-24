@@ -1,4 +1,4 @@
-//! Tags: save and retrieve snippets of text. Port of cogs/tags.
+//! Tags: save and retrieve snippets of text.
 //!
 //! Tags are looked up globally by name (the guild is stored but not used for
 //! lookup, since 2023-08-25). `!<tagname>` also works via the message listener.
@@ -39,9 +39,8 @@ pub async fn start(_ctx: &serenity::Context, _data: &Data) {}
 
 const PREFIX: &str = "!";
 
-/// The rest of the message, verbatim (discord.py's `*, content: str`). A
-/// newtype instead of `String` because poise's `#[rest]` expansion emits
-/// unreachable code for infallible conversions.
+/// The rest of the message, verbatim. A newtype instead of `String` because
+/// poise's `#[rest]` expansion emits unreachable code for infallible conversions.
 struct Rest(String);
 
 impl std::str::FromStr for Rest {
@@ -52,7 +51,7 @@ impl std::str::FromStr for Rest {
     }
 }
 
-/// `!foo bar` -> `foo`. Mirrors `message.content.split(' ')[0][len(prefix):]`.
+/// `!foo bar` -> `foo`.
 fn tag_name_from_message<'a>(content: &'a str, prefix: &str) -> Option<&'a str> {
     let first = content.split(' ').next()?;
     first.strip_prefix(prefix)
@@ -75,7 +74,7 @@ async fn tag(ctx: Context<'_>, tag_name: String) -> Result<(), Error> {
 }
 
 /// Save a tag
-#[poise::command(prefix_command)]
+#[poise::command(prefix_command, guild_only)]
 async fn save(ctx: Context<'_>, tag_name: String, #[rest] content: Rest) -> Result<(), Error> {
     let content = content.0;
     let pool = &ctx.data().pool;
@@ -95,7 +94,6 @@ async fn save(ctx: Context<'_>, tag_name: String, #[rest] content: Rest) -> Resu
         return Ok(());
     }
 
-    // Like the Python bot, saving outside a guild fails (ctx.guild.id).
     let guild_id = ctx.guild_id().ok_or("save used outside a guild")?;
     db::create_tag(
         pool,
@@ -127,18 +125,19 @@ async fn update(ctx: Context<'_>, tag_name: String, #[rest] content: Rest) -> Re
 /// Delete a tag
 #[poise::command(discard_spare_arguments, prefix_command)]
 async fn delete(ctx: Context<'_>, tag_name: String) -> Result<(), Error> {
-    // The Python bot checked asyncpg's status string ("DELETE 0"), which is
-    // always truthy, so it always answered "deleted". Kept as-is.
-    db::delete_tag(&ctx.data().pool, &tag_name).await?;
-    ctx.say(format!("Tag **{tag_name}** deleted.")).await?;
+    let reply = if db::delete_tag(&ctx.data().pool, &tag_name).await? {
+        format!("Tag **{tag_name}** deleted.")
+    } else {
+        format!("Tag **{tag_name}** doesn't exist")
+    };
+    ctx.say(reply).await?;
     Ok(())
 }
 
 /// List all tags
-#[poise::command(discard_spare_arguments, prefix_command)]
+#[poise::command(discard_spare_arguments, prefix_command, guild_only)]
 async fn taglist(ctx: Context<'_>) -> Result<(), Error> {
     let tags = db::get_all_tags(&ctx.data().pool).await?;
-    // Like the Python bot, this needs a guild for the title (ctx.guild.name).
     let guild_name = ctx
         .guild()
         .map(|g| g.name.clone())
@@ -153,7 +152,7 @@ async fn taglist(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-/// discord.py's `name in bot.all_commands`: top-level prefix command names and aliases.
+/// Whether `name` is a top-level prefix command or one of its aliases.
 fn conflicts_with_command(commands: &[Command], name: &str) -> bool {
     commands
         .iter()
@@ -162,17 +161,15 @@ fn conflicts_with_command(commands: &[Command], name: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Pagination (port of cogs/helpers/pagination.py)
+// Pagination
 // ---------------------------------------------------------------------------
 
 const ITEMS_PER_PAGE: usize = 10;
-/// discord.py View default timeout; resets on every button press.
+/// The list is deleted after this long without a button press.
 const PAGINATOR_TIMEOUT: Duration = Duration::from_secs(180);
 
-/// `len(items) // items_per_page + 1`, as in the Python paginator (so an exact
-/// multiple of the page size gets one trailing empty page).
 fn max_pages(len: usize, per_page: usize) -> usize {
-    len / per_page + 1
+    len.div_ceil(per_page).max(1)
 }
 
 fn page_slice(items: &[String], page: usize, per_page: usize) -> &[String] {
@@ -196,17 +193,8 @@ fn page_embed(items: &[String], title: &str, page: usize) -> serenity::CreateEmb
             page + 1,
             pages
         )))
-        // Python used an empty field name; a zero-width space renders the same
-        // and is always accepted by the API.
-        .field(
-            "\u{200b}",
-            if body.is_empty() {
-                "\u{200b}".to_string()
-            } else {
-                body
-            },
-            true,
-        )
+        // Field names can't be empty, so use a zero-width space.
+        .field("\u{200b}", body, true)
 }
 
 fn page_buttons(id: &str, page: usize, pages: usize) -> Vec<serenity::CreateActionRow> {
@@ -260,7 +248,6 @@ async fn paginate(ctx: Context<'_>, items: &[String], title: &str) -> Result<(),
             .await;
 
         let Some(press) = press else {
-            // on_timeout: delete the message.
             let _ = message.delete(ctx).await;
             return Ok(());
         };
@@ -293,7 +280,7 @@ async fn paginate(ctx: Context<'_>, items: &[String], title: &str) -> Result<(),
 }
 
 // ---------------------------------------------------------------------------
-// Database (port of cogs/tags/db.py)
+// Database
 // ---------------------------------------------------------------------------
 
 mod db {
@@ -364,11 +351,12 @@ mod db {
         Ok(res.rows_affected())
     }
 
-    pub async fn delete_tag(pool: &PgPool, tag_name: &str) -> sqlx::Result<u64> {
+    /// Returns false if there was no such tag.
+    pub async fn delete_tag(pool: &PgPool, tag_name: &str) -> sqlx::Result<bool> {
         let res = sqlx::query!("DELETE FROM tags WHERE tag = $1", tag_name)
             .execute(pool)
             .await?;
-        Ok(res.rows_affected())
+        Ok(res.rows_affected() > 0)
     }
 }
 
@@ -391,16 +379,16 @@ mod tests {
     }
 
     #[test]
-    fn pagination_math_matches_python() {
+    fn pagination_math() {
         assert_eq!(max_pages(0, 10), 1);
         assert_eq!(max_pages(9, 10), 1);
-        assert_eq!(max_pages(10, 10), 2); // Python quirk: trailing empty page
+        assert_eq!(max_pages(10, 10), 1);
+        assert_eq!(max_pages(11, 10), 2);
         assert_eq!(max_pages(25, 10), 3);
 
         let it = items(25);
         assert_eq!(page_slice(&it, 0, 10).len(), 10);
         assert_eq!(page_slice(&it, 2, 10), &it[20..25]);
-        assert!(page_slice(&items(10), 1, 10).is_empty());
     }
 
     #[test]
@@ -428,8 +416,8 @@ mod tests {
         // (guild_id, tag) is unique.
         assert!(db::create_tag(&pool, "hello", "dup", 1, 2).await.is_err());
 
-        assert_eq!(db::delete_tag(&pool, "hello").await?, 1);
-        assert_eq!(db::delete_tag(&pool, "hello").await?, 0);
+        assert!(db::delete_tag(&pool, "hello").await?);
+        assert!(!db::delete_tag(&pool, "hello").await?);
         assert!(db::get_tag(&pool, "hello").await?.is_none());
         Ok(())
     }

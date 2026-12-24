@@ -3,8 +3,8 @@
 use std::fmt;
 
 /// Return this from a command when the user's input was unusable in a way the
-/// argument parser couldn't catch. The error handler answers with the same
-/// message the Python bot used for ValueError.
+/// argument parser couldn't catch. The error handler answers with a generic
+/// "something wrong with the arguments" message.
 #[derive(Debug)]
 pub struct ArgsError(pub String);
 
