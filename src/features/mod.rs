@@ -15,6 +15,7 @@ use crate::util::boxed_http_status;
 pub mod activity;
 pub mod admin;
 pub mod apex;
+pub mod ask;
 pub mod misc;
 pub mod remindme;
 pub mod reposts;
@@ -30,6 +31,7 @@ pub fn commands() -> Vec<Command> {
     all.extend(activity::commands());
     all.extend(admin::commands());
     all.extend(apex::commands());
+    all.extend(ask::commands());
     all.extend(misc::commands());
     all.extend(remindme::commands());
     all.extend(reposts::commands());
@@ -61,6 +63,7 @@ pub async fn on_event(ctx: &serenity::Context, event: &serenity::FullEvent, data
         activity,
         admin,
         apex,
+        ask,
         misc,
         remindme,
         reposts,
@@ -77,6 +80,7 @@ pub async fn start_background_tasks(ctx: &serenity::Context, data: &Data) {
     activity::start(ctx, data).await;
     admin::start(ctx, data).await;
     apex::start(ctx, data).await;
+    ask::start(ctx, data).await;
     misc::start(ctx, data).await;
     remindme::start(ctx, data).await;
     reposts::start(ctx, data).await;

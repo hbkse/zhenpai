@@ -41,6 +41,7 @@ export default defineRailway(() => {
     networking: { serviceDomains: { "zhenpai-production.up.railway.app": { port: 5757 } } },
     env: {
       APEX_API_KEY: preserve(),
+      CLAUDE_CODE_OAUTH_TOKEN: preserve(),
       DATABASE_URL: database.env.DATABASE_URL,
       DISCORD_BOT_TOKEN: preserve(),
       OWNER_ID: preserve(),

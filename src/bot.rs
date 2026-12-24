@@ -151,11 +151,22 @@ async fn event_handler(
 }
 
 /// Replies with a short message for failures the user can act on, stays silent
-/// for unknown commands and non-owners, and logs everything else.
+/// for unknown commands and non-owners' prefix commands, and logs everything else.
 async fn on_error(error: poise::FrameworkError<'_, Data, Error>) {
     use poise::FrameworkError as E;
 
     match error {
+        // Discord shows a slash command that gets no answer as broken.
+        E::NotAnOwner {
+            ctx: ctx @ poise::Context::Application(_),
+            ..
+        } => {
+            let text = "Only the bot's owner can use this command.";
+            let message = poise::CreateReply::default().content(text).ephemeral(true);
+            if let Err(e) = ctx.send(message).await {
+                tracing::warn!("could not send error reply: {e}");
+            }
+        }
         E::UnknownCommand { .. } | E::NotAnOwner { .. } => {}
         E::Setup { error, .. } => tracing::error!("setup failed: {error}"),
         E::EventHandler { error, event, .. } => {

@@ -38,7 +38,7 @@ The bot listens on `PORT` (5757), which must match the public domain's port in `
 Slash commands sync to every server each time the bot starts (`/stats` only to the servers in
 `src/features/activity/mod.rs`, the only ones whose activity is recorded), so a deploy adds, updates and removes them. Startup also
 clears the `TESTING_GUILD_ID` server's own copies, which would show up twice. `!sync global` does the same sync by hand.
-`APEX_API_KEY` is only needed for `!map`.
+`APEX_API_KEY` is only needed for `!map`, and `CLAUDE_CODE_OAUTH_TOKEN` for `/ask`.
 
 ## Railway setup
 
@@ -57,6 +57,19 @@ npx @railway/cli config plan --project 51e9946b-e9fd-4427-80b9-205092a03f12 --en
 Read the plan before running the same command with `apply` in place of `plan`. Never apply a plan that deletes or
 replaces a database, a volume or a bucket. If someone changes a setting in the dashboard, the next plan shows it as a
 difference: copy it into the file, or the next apply undoes it.
+
+## Asking Claude
+
+`/ask` sends a question to Claude and posts the answer. Only the bot's owner (`OWNER_ID`) can use it, because it runs on
+the owner's own Claude plan and counts toward that plan's usage limits.
+[Anthropic doesn't allow](https://code.claude.com/docs/en/legal-and-compliance) answering other people's requests with a
+personal plan, so opening it to anyone else means switching to a Claude API key.
+
+- The bot runs Claude Code (`claude -p`) once per question. It can search and read web pages. It can't run commands,
+  read files or see the bot's secrets, the channel or earlier questions.
+- To sign it in, run `claude setup-token` on a computer and save the result in Railway as `CLAUDE_CODE_OAUTH_TOKEN` on
+  the `zhenpai` service. The token lasts a year. When it stops working, `/ask` says so, and the same steps replace it.
+- The Claude Code version is pinned in the `Dockerfile` and doesn't update itself. New Claude models can need a newer one.
 
 ## Tag files
 

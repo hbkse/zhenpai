@@ -9,6 +9,8 @@ pub struct Config {
     /// `!sync 0 true` copies them to a guild until the next start.
     pub testing_guild_id: Option<u64>,
     pub apex_api_key: Option<String>,
+    /// Signs `/ask` in to the owner's Claude plan. Made with `claude setup-token`.
+    pub claude_token: Option<String>,
     /// Where copies of tagged files are kept. Without it, tags only store links.
     pub tag_bucket: Option<TagBucket>,
     pub commit_hash: String,
@@ -52,6 +54,9 @@ impl Config {
                 .transpose()
                 .context("TESTING_GUILD_ID must be an integer")?,
             apex_api_key: optional("APEX_API_KEY"),
+            // Terminals wrap the token, so a copied one can have line breaks in it.
+            claude_token: optional("CLAUDE_CODE_OAUTH_TOKEN")
+                .map(|t| t.split_whitespace().collect()),
             tag_bucket: TagBucket::from_env()?,
             commit_hash: optional("COMMIT_HASH")
                 .or_else(|| optional("RAILWAY_GIT_COMMIT_SHA"))
