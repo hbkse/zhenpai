@@ -51,8 +51,8 @@ export default defineRailway(() => {
 
   // --- Bot ------------------------------------------------------------------
   const zhenpai = service("zhenpai", {
-    // checkSuites is the dashboard's "Wait for CI".
-    source: github(REPO, { branch: "master", checkSuites: true }),
+    // checkSuites is the dashboard's "Wait for CI". It is off: the repo has no CI.
+    source: github(REPO, { branch: "master", checkSuites: false }),
     // Railway builds the root Dockerfile whatever this builder says.
     build: {
       builder: "NIXPACKS",

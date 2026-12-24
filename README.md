@@ -7,9 +7,8 @@ Written in Rust ([serenity](https://github.com/serenity-rs/serenity) + [poise](h
 
 ## Tests and checks
 
-CI (`.github/workflows/ci.yaml`) runs the formatter, linter and tests on every PR and every push to `master`. It also
-runs the migrations on an empty database and checks that `.sqlx/` is up to date. `CLAUDE.md` explains how to run the
-same checks in a Claude cloud session.
+There is no CI. The formatter, linter and tests are run in a Claude cloud session before each push to `master`;
+`CLAUDE.md` explains how. Nothing runs them on pull requests, including Dependabot's.
 
 ## Database migrations
 
@@ -28,11 +27,10 @@ prod. Its comments mention files that no longer exist, but fixing them would cha
 
 Merging to `master` is a prod deploy:
 
-1. GitHub Actions CI runs. Railway's "Wait for CI" setting holds the deploy until CI passes.
-2. Railway builds the `Dockerfile`.
-3. The pre-deploy command `zhenpai migrate` applies pending migrations. If it fails, the deploy stops and the
+1. Railway builds the `Dockerfile`. If the code doesn't compile, the deploy stops there.
+2. The pre-deploy command `zhenpai migrate` applies pending migrations. If it fails, the deploy stops and the
    previous version keeps running.
-4. Railway starts `zhenpai` and waits for `GET /health` to return 200 before switching traffic.
+3. Railway starts `zhenpai` and waits for `GET /health` to return 200 before switching traffic.
 
 To roll back, redeploy the previous deployment from the Railway dashboard (zhenpai service → Deployments).
 

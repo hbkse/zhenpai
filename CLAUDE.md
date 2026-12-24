@@ -18,10 +18,11 @@ It disappears with the session. Never set `DATABASE_URL` to prod's database here
 
 ## Checks
 
-These are the checks CI runs. Run them before pushing:
+There is no CI, and every push to `master` goes live, so nothing else catches a failing test. Run all of these before
+every push:
 
 ```sh
-rustup update stable        # CI uses the latest stable Rust
+rustup update stable        # get the latest rustfmt and clippy
 export SQLX_OFFLINE=true    # check queries against the committed .sqlx data
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
@@ -38,3 +39,5 @@ cargo install sqlx-cli --version '^0.9' --no-default-features --features postgre
 cargo sqlx migrate run
 cargo sqlx prepare -- --all-targets
 ```
+
+To only check that `.sqlx/` is up to date, add `--check` after `prepare`.
