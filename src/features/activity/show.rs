@@ -342,6 +342,10 @@ async fn draw(
     asker: &Member,
     view: View,
 ) -> Result<Drawn, Error> {
+    // The command isn't offered in other servers, but Discord can take a while to notice.
+    if !super::is_enabled(asker.guild_id) {
+        return Ok(Drawn::Text("Stats are off in this server.".into()));
+    }
     let server = {
         let guild = ctx.cache.guild(asker.guild_id);
         let guild = guild.as_deref().ok_or("the server is not in the cache")?;
