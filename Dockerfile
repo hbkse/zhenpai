@@ -1,7 +1,7 @@
 # zhenpai: Rust Discord bot. Built by Railway from the repo root.
 # Railway runs `zhenpai migrate` as the pre-deploy command, then `zhenpai`.
 
-FROM rust:1.100-bookworm AS build
+FROM rust:1.101-bookworm AS build
 WORKDIR /app
 
 # Build dependencies first so they are cached between source-only changes.
@@ -19,7 +19,7 @@ RUN touch src/main.rs && cargo build --release --locked
 
 # Claude Code, which /claude runs. This is the binary from Anthropic's npm package. To update it,
 # change the version and the checksum (sha256sum of the .tgz).
-FROM rust:1.100-bookworm AS claude
+FROM rust:1.101-bookworm AS claude
 ARG CLAUDE_VERSION=2.1.358
 ARG CLAUDE_SHA256=2da49c7c61ec87f27789f9f2e0cbd40b39a1dffa156f10df74c3e674cd83368a
 RUN curl -fsSL -o /tmp/claude.tgz \
